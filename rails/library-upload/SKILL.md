@@ -248,6 +248,94 @@ left alone, so a text never gets the same recitation twice.
     tool itself deleted it (a replaced table of contents) or `status` confirmed it is
     gone and names one successor (`ids-stale` → `update --only ids`). Any other id
     already there is never overwritten (Rule 11).
+14. **Never re-segment to get a content edit in.** When `status` says `resegment-needed`
+    but the segment references and the number of lines are unchanged (only the text inside
+    lines changed), the edit can still go in place as whole-line replaces (see "Content
+    patches" below): explain this to the person and ask before either route. A re-segment,
+    even on testing, is never the default.
+
+## Content patches: insert, replace, delete
+
+`PATCH /v2/editions/{edition}/content` takes one operation per call. Positions are
+character offsets in the edition's content **as it is at that moment**, so a list of
+operations is sent **highest position first** (each one leaves the positions before it
+unchanged). The tool builds them with `spans.make_ops` (a minimal diff).
+
+| Operation | Body |
+|---|---|
+| insert | `{"type": "insert", "position": p, "text": "…"}` |
+| delete | `{"type": "delete", "start": s, "end": e}` |
+| replace | `{"type": "replace", "start": s, "end": e, "text": "…"}` |
+
+**What the server does to the segment spans** (each segment line is a span; the backend's
+own arithmetic is copied verbatim in `scripts/webuddhist/spans.py`, and the tool replays it
+before sending anything):
+
+| Edit | Effect on the line span |
+|---|---|
+| insert strictly inside a line | the line grows; the text stays in that line |
+| insert **at a line's start** | the text goes to the **previous** line (its end grows), and the line itself only shifts; only position 0 of the very first line is kept in the line |
+| delete inside a line | the line shrinks |
+| delete covering a whole line | the line is **deleted** (a segment is lost) |
+| delete starting before a line and ending inside it | the line's start moves to the delete's start |
+| replace strictly inside a line | the line grows or shrinks; the text stays in the line |
+| replace of **exactly** a line's span (`start == line start and end == line end`) | the line becomes `(start, start + len(new text))`: **the new text stays in the line** |
+| replace starting **at** a line's start and ending inside it | the line's start moves **past** the new text: the new text falls outside the line, into the gap or the previous line |
+| replace covering several whole lines | the first covered line takes the new text; the others are deleted |
+
+So any edit that touches the first character of a line (a minimal diff very often does)
+moves a segment boundary, and `status` reports `resegment-needed` although the segments
+themselves did not change.
+
+**What happened, and how it was handled** (Abhidhamma vault, 2026-12-01/02):
+- English pi-1: the item labels «(a) (b) (c)» were added at the start of 350 lines. The
+  minimal diff made them inserts at the line starts, so every one would have landed in the
+  line before. On testing the edition was re-segmented to get them in, without asking first
+  — a mistake: re-segmenting breaks alignments and is a developer's call (Rule 6, 14).
+- A word replace was considered ("replace «abc» with «(a) abc»"): it starts at the line's
+  start but ends inside the line, so its new text is pushed out of the line just the same.
+- The fix, used on prod for English pi-1 and on testing and prod for Hindi pi-1 (2,168
+  corrected lines): **one replace per changed line, over exactly that line's span**, with
+  the line's whole new text. That is the one case the arithmetic keeps inside the line;
+  the lines after it only shift. Segment ids, references and alignments stay.
+- A connection reset stopped one run after 650 of 2,168 lines. Re-running the replay from
+  the live content showed the remaining 1,518 lines still landed exactly, and the run was
+  finished from there (lines already equal are skipped).
+
+**How to make a content correction, step by step** (the tool's `update --only content` and
+the helper below both work this way; follow the same order by hand-checked runs too):
+1. **Compute every operation once, against the content as it is now** (the live content,
+   read fresh), not against a content that earlier operations have already changed.
+2. **Sort them bottom to top: highest position first.** An edit only moves the text after
+   it, so when the last edit is sent first, every position computed in step 1 is still
+   right when its turn comes. Nothing has to be recalculated between calls, and a run
+   that stops halfway leaves a content that a fresh run (step 1 again) picks up cleanly.
+3. **Test before sending: replay the operations** over the live content and the live line
+   spans with the server's arithmetic (`spans.apply_op_to_text` / `apply_op_to_spans`), in
+   the same bottom-to-top order. The replayed content must equal the note's content, and
+   every replayed line span must equal the note's line span. If either differs, nothing is
+   sent: the edit would move a boundary (use whole lines, below) or is a real re-segment.
+4. **Tell the person what the test showed, and wait for their approval.** Say in plain
+   words: which note and environment, how many operations and of which kind, that the
+   replay gives exactly the note's content and line spans (so no segment moves, ids and
+   alignments stay), anything that will need re-sending after (table of contents,
+   durchens, footnotes), and a few sample lines before/after. Send nothing until they say
+   yes; for prod, only after they said "prod" for this action (Rule 1).
+5. **Send** in the sorted order, then **read back** the content and the line spans and
+   compare them with the note.
+6. **Then** `update --only toc`, the annotations, and `status`; report what is `ok` and
+   anything left.
+
+**The helper:** `scripts/line_patch.py <note> --kind <text|translation|commentary> --env <env> [--send]`.
+It reads the live content and segments and the note's payload, and refuses unless the
+segment references, the number of lines and the text between lines are all unchanged. It
+builds one whole-line replace per changed line, replays them with the server's
+arithmetic, and sends only with `--send` and only if the replayed content and every line
+span equal the note's; then it reads both back. It is safe to re-run after an interruption.
+Afterwards: a table of contents whose section starts at a replaced line is shifted too, so
+run `update --only toc`, then send or re-sync the annotations (durchens, footnotes) and
+check `status`. The same plan / ask / send / check rule (Rule 2) and `prod` confirmation
+apply as for the tool's own commands.
 
 ## Procedure
 
@@ -260,7 +348,9 @@ left alone, so a text never gets the same recitation twice.
 
 **Notes were edited after upload** — `status` → `details-changed` → `update --only details`;
 `content-patchable` → `update --only content`; annotations `-differs` → `update --only <them>`;
-`resegment-needed` / `refs-renumbered` → `replace` (Rule 6); `ids-stale` → `update --only ids`.
+`resegment-needed` with the same references and line count → `scripts/line_patch.py` (whole-line
+replaces, Rule 14), then `update --only toc` and the annotations; a real change of segments,
+or `refs-renumbered` → `replace` (Rule 6); `ids-stale` → `update --only ids`.
 
 **New recordings (audio)** — skill `convert-audio` (WAV → AAC .m4a, exact length) →
 `python $SYSTEM/scripts/audio_notes_to_m4a.py --write` (points the notes at the .m4a) →
@@ -282,4 +372,7 @@ server's storage; an audio can be deleted only once it has no recordings.
 - [ ] The plan was shown and agreed before any `--yes`.
 - [ ] `status` afterwards shows `ok` for what was sent; every remaining state reported.
 - [ ] No `--dev` without the person saying they are a developer.
+- [ ] Content corrections: operations sorted bottom to top, replay tested, the result shown to
+      the person and their approval given before anything was sent; no re-segment to get an
+      edit in (Rule 14).
 - [ ] Ledgers git-ignored; frontmatter ids only on the frontmatter environment.
