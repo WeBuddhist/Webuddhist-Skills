@@ -61,11 +61,11 @@ the rest of this skill.
 
   A backend feature reaches testing when dev is merged into main, and prod only when a
   release is tagged; `GET <url>/__/health` shows what an environment runs (`dev-<sha>`,
-  `main-<sha>`, or the release). **As of 2026-11-23 prod runs API 2.12.0, from before the
-  2026-11-19 merge: it has no audio (`/v2/audios`, recordings with cues) and no
-  footnotes.** Until a release with them is tagged, audio goes to dev and testing only
-  (`audio` commands stop on an environment without `/v2/audios`), and footnotes on prod
-  are reported as unsupported, not sent (Rule 9). Text, translation and commentary uploads
+  `main-<sha>`, or the release). **As of 2026-12-02 all three have durchens, footnotes,
+  audio and recordings** (prod ran 2.12.0 without audio and footnotes until then). The tool
+  still checks each environment's API: `audio` commands stop on an environment without
+  `/v2/audios`, and an annotation kind an environment lacks is reported as unsupported, not
+  sent (Rule 9). Text, translation and commentary uploads
   send the same requests on all three (checked against each environment's OpenAPI).
 - The vault's shared linters and parsers in `$SYSTEM/scripts/`: `linter-root-text` +
   `parser-root-text` and `linter-commentary` + `parser-commentary` (text kinds),
@@ -183,8 +183,8 @@ left alone, so a text never gets the same recitation twice.
    prod replaces its whole database, so whatever was pushed only to testing is gone after
    it. Use dev unless the person names another. Writing to a protected environment (prod)
    needs `--confirm prod` as well as `--yes`, and only after the person said "prod" for
-   this very action. Send to an environment only what its API has (see Inputs): audio
-   and footnotes are not on prod until a release with them is tagged.
+   this very action. Send to an environment only what its API has (see Inputs); the tool
+   checks it.
 2. **Plan, ask, send, check.** Run the command without `--yes`, tell the person in plain
    words what will be sent (which notes, which calls, which environment), quote every
    `skip` / `blocked` line, and only after their clear yes run it with `--yes`; then
