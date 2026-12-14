@@ -2,13 +2,16 @@
 """Keep the WeBuddhist library in step with a rails vault, per environment.
 
     python 4-SYSTEM/Skills/library-upload/scripts/library.py \
-        <text|translation|commentary|audio> <command> --env <dev|testing|prod|…> [NOTES_OR_FOLDERS ...] [options]
+        <text|translation|commentary|transliteration|audio> <command> --env <dev|testing|prod|…> [NOTES_OR_FOLDERS ...] [options]
 
 Run from the vault root. Kinds (default folders; override in 4-SYSTEM/library-upload.json):
   text         1-SOURCES/Text          root texts
   translation  1-SOURCES/Translations  aligned to the root from transclusions (or matching block ids)
   commentary   1-SOURCES/Commentaries  aligned commentary -> root from transclusions
   audio        1-SOURCES/Audio         audio notes: audio, recordings, cues (only where the API has /v2/audios)
+  transliteration  1-SOURCES/Transliteration  phonetics etc.: an edition of the root's text, segment by
+               segment by block id (only where the API has transliterations); push, update
+               (content, yigchungs, durchens, footnotes, confirm), status, verify
 
 Commands:
   status   each note's state on the environment (read-only)
@@ -68,6 +71,10 @@ ONLY = {
     ("audio", "push"): (("audio", "recording", "cues"), ("audio", "recording", "cues")),
     ("audio", "update"): (("audio", "recording"), ("audio", "recording")),
     ("audio", "delete"): (("cues", "recording", "audio"), ()),
+    ("transliteration", "push"): (("edition", "yigchungs", "durchens", "footnotes"),
+                                  ("edition", "yigchungs", "durchens", "footnotes")),
+    ("transliteration", "update"): (("content", "yigchungs", "durchens", "footnotes", "confirm"),
+                                    ("content", "yigchungs", "durchens", "footnotes", "confirm")),
 }
 for _k in TEXT_KINDS:
     _push = ("text", "edition", *ANN) + (("alignment",) if _k != "text" else ())
@@ -132,7 +139,7 @@ def write_report(path, title, run_info, sections):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("kind", choices=["text", "translation", "commentary", "audio"])
+    ap.add_argument("kind", choices=["text", "translation", "commentary", "transliteration", "audio"])
     ap.add_argument("command", choices=["status", "push", "update", "replace", "delete", "verify"])
     ap.add_argument("paths", nargs="*", help="notes or folders (default: every note of that kind)")
     ap.add_argument("--env", required=True, choices=sorted(envs.ENVIRONMENTS))
@@ -151,6 +158,10 @@ def main(argv=None):
     mp.add_argument("--no-map", dest="seg_map", action="store_const", const=False,
                     help="replace: the person said the map is not needed (no report; the ledger still keeps "
                          "the old ids, and the alignments are still carried over)")
+    ap.add_argument("--no-segmentation", action="store_true",
+                    help="push only, with --only text,edition (transliteration: --only edition): create the text and "
+                         "its edition (metadata + content) without segments; segments, table of contents, "
+                         "annotations and alignment are a later step")
     ap.add_argument("--yes", action="store_true", help="send the plan (without it nothing is sent)")
     ap.add_argument("--confirm", help="repeat the environment's name to write to a protected one (prod)")
     ap.add_argument("--confirm-remove-tags", action="store_true",
@@ -179,6 +190,13 @@ def main(argv=None):
         if not a.only:
             raise SystemExit("delete needs --only")
     only = parse_only(a.kind, a.command, a.only)
+    if a.no_segmentation:
+        if a.command != "push" or a.kind == "audio":
+            raise SystemExit("--no-segmentation goes only with `text|translation|commentary|transliteration push`")
+        allowed = {"edition"} if a.kind == "transliteration" else {"text", "edition"}
+        if set(only) - allowed or not a.only:
+            raise SystemExit(f"--no-segmentation sends only {', '.join(sorted(allowed))}: "
+                             f"add --only {','.join(sorted(allowed, reverse=True))}")
     removing_tags = a.command == "delete" and "tags" in only
     if a.confirm_remove_tags and not removing_tags:
         raise SystemExit("--confirm-remove-tags goes only with `delete --only tags`")
@@ -203,10 +221,24 @@ def main(argv=None):
         ctx = A.Ctx(env=env, client=Client(env), ledger=Ledger(env.name, "audio"))
         states = A.assess_all(a.paths, ctx, artist_op=a.artist_op)
         mod, fix = A, A.FIX
+    elif a.kind == "transliteration":
+        client = Client(env)
+        if api_has(client, "/v2/editions/{edition_id}/transliterations") is False:
+            raise SystemExit(f"{env.name} has no transliteration editions yet: it runs a build from before them "
+                             f"(see {env.url}/__/health). They go to the environments that have them.")
+        if a.command in ("replace", "delete"):
+            raise SystemExit(f"transliteration {a.command}: not supported (no re-segmentation for transliterations "
+                             "yet; editions are never deleted; annotations are synced with `update --only <kind>`)")
+        from webuddhist import transliteration as TL
+        ctx = TL.Ctx(env=env, client=client, ledger=Ledger(env.name, "transliterations"),
+                     roots=Ledger(env.name, "texts"), edition_fields=TL.edition_fields(client),
+                     no_segmentation=a.no_segmentation)
+        states = TL.assess_all(a.paths, ctx, keep_edits=sending)
+        mod, fix = TL, TL.FIX
     else:
         from webuddhist import text as T
         ctx = T.Ctx(env=env, client=Client(env), ledger=Ledger(env.name, "texts"), dev=a.dev,
-                    full_replace=a.full_replace, seg_map=a.seg_map)
+                    full_replace=a.full_replace, seg_map=a.seg_map, no_segmentation=a.no_segmentation)
         states = T.assess_all(a.kind, a.paths, ctx, keep_edits=sending)
         mod, fix = T, T.FIX
 

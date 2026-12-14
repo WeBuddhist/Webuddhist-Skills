@@ -10,7 +10,8 @@ stays the same in every vault:
                      {
                        "frontmatter_env": "prod",
                        "folders": {"text": "1-SOURCES/Text", "translation": "1-SOURCES/Translations",
-                                   "commentary": "1-SOURCES/Commentaries", "audio": "1-SOURCES/Audio"},
+                                   "commentary": "1-SOURCES/Commentaries", "audio": "1-SOURCES/Audio",
+                                   "transliteration": "1-SOURCES/Transliteration"},
                        "tools": "4-SYSTEM/scripts",
                        "environments": {"test": {"url": "https://…", "protected": false}}
                      }
@@ -34,6 +35,7 @@ DEFAULT_FOLDERS = {
     "translation": "1-SOURCES/Translations",
     "commentary": "1-SOURCES/Commentaries",
     "audio": "1-SOURCES/Audio",
+    "transliteration": "1-SOURCES/Transliteration",
 }
 
 

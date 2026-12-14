@@ -3,7 +3,7 @@
 Every skill in this repo. Generated from each skill's own frontmatter —
 run `python3 tools/build-catalog.py` after adding or changing one.
 
-- **82** text-processing skills in [`rails/`](rails/README.md)
+- **84** text-processing skills in [`rails/`](rails/README.md)
 - **4** library ingestion skills in [`library/`](library/README.md)
 - **19** org & engineering skills at the repo root
 
@@ -189,6 +189,8 @@ reference and are never installed.
 | [`bilingual-to-transclusion`](rails/bilingual-to-transclusion/SKILL.md) | Convert a translation that carries the root text inline — root lines, a separator such as <br>, then the translation, block by block — into the vault's… | 1 |
 | [`commentary-realign`](rails/commentary-realign/SKILL.md) | Make a copy of a commentary that is aligned to one root text, re-aligned to a second root text that contains the same root passages (possibly several… | 1 |
 | [`edition-spacing-fix`](rails/edition-spacing-fix/SKILL.md) | Scan a published edition on the library backend for spacing errors — words run together ("whomI", "forthlike", "ofthe"), no space after punctuation… | 1 |
+| [`segment-id-remap`](rails/segment-id-remap/SKILL.md) | Send segment id maps (old_segment_id -> new_segment_id) to the WeBuddhist studio's id-remap endpoint, so its own records that point at segments… | 0 |
+| [`segment-mapping`](rails/segment-mapping/SKILL.md) | Judge how a text's old segments (live on a WeBuddhist library environment) map onto its new segments (the vault note), and build the old -> new map of… | 0 |
 | [`translation-segment-check`](rails/translation-segment-check/SKILL.md) | Report-only, segment-by-segment check that every block of a translation is (a) aligned to the right root segment and (b) a correct translation of it, line… | 1 |
 | [`wiki-toc-import`](rails/wiki-toc-import/SKILL.md) | Take a text's table of contents from its proofread Wikisource Index page (or, failing that, its Wikipedia article) and apply it to the source files as… | 3 |
 | [`yigchung-transfer`](rails/yigchung-transfer/SKILL.md) | Carry the <small>…</small> yigchung (small-script rubric) marks of a root text over to a block-aligned translation, so the translation marks the same… | 1 |

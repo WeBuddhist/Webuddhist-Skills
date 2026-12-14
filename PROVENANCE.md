@@ -13,7 +13,7 @@ segmentation + TOC workflows replaced.)
 ---
 
 
-**86 canonical skills, consolidated from 216 source files across 13 repos.**
+**88 canonical skills, consolidated from 216 source files across 13 repos.**
 
 ### `library/annotate-root-text`
 
@@ -509,6 +509,16 @@ segmentation + TOC workflows replaced.)
 ### `rails/seg-toc-lib`
 
 *profile: `rails-vault`* — absorbs 0 source file(s):
+
+
+### `rails/segment-id-remap`
+
+*profile: `?`* — absorbs 0 source file(s):
+
+
+### `rails/segment-mapping`
+
+*profile: `?`* — absorbs 0 source file(s):
 
 
 ### `rails/spine-map`

@@ -15,7 +15,7 @@ The method is chosen from the data, never assumed:
   identical   same content, same spans, same references     nothing moves
   renumber    same content, same spans, references differ   1:1 by span: segment i -> segment i
   resegment   boundaries and/or content differ              by content: both contents are
-              tokenised (Tibetan syllables / words; spaces and tsheg/shad punctuation ignored),
+              tokenised (Tibetan syllables / words / single Chinese characters; spaces and tsheg/shad punctuation ignored),
               the token sequences are diffed, and every matched token votes for the pair
               (old segment it sits in, new segment it lands in). Pairs carrying a real share of
               either side are overlaps; each old segment maps to the first new segment it
@@ -41,7 +41,12 @@ import difflib
 import re
 
 MIN_SHARE = 0.2
-TOKEN = re.compile(r"[^\s༄-༔༺-༽.,;:!?\"'()\[\]«»“”‘’—–-]+")
+# Chinese is written without spaces, so each Han character is a token of its own (otherwise a whole
+# text is one token and any edit makes every segment look deleted). CJK punctuation is ignored.
+_HAN = "\u3400-\u9fff\uf900-\ufaff"
+_PUNCT = (r"\s༄-༔༺-༽.,;:!?\"'()\[\]«»“”‘’—–"
+          "\u3001-\u3003\u3008-\u3011\uff01-\uff0f\uff1a-\uff1f")
+TOKEN = re.compile(f"[{_HAN}]|[^{_PUNCT}{_HAN}-]+")
 KINDS = ("1:1", "split", "merge", "regroup", "delete", "new")
 
 

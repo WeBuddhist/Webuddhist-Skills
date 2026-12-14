@@ -4,14 +4,15 @@ description: >
   Keep the WeBuddhist library in step with a rails vault, per environment (dev, prod, …):
   see each note's state, upload what is missing, patch what changed in place, re-segment
   under a developer gate, and verify — for root texts, translations, commentaries (text,
-  edition, table of contents, yigchungs, durchens, footnotes, alignment) and audio
-  (audio, recordings, cues). Payloads come from the vault's own linter and parser. Plans
+  edition, table of contents, yigchungs, durchens, footnotes, alignment), transliterations
+  (an edition of the root's text) and audio (audio, recordings, cues). Payloads come from the vault's own linter and parser. Plans
   are printed first; nothing is sent without explicit confirmation.
 
   Trigger this skill whenever the user wants anything published to or checked against
   the library: "upload the root text / translation / commentary", "push to dev",
   "what is out of date on prod", "update the library with my edits", "send the cues",
-  "re-upload the recording", "delete this alignment", "is everything right on dev".
+  "re-upload the recording", "delete this alignment", "is everything right on dev",
+  "upload the phonetics / transliteration".
 profile: rails-vault
 supersedes:
   - rails/root-text-upload/SKILL.md
@@ -26,7 +27,7 @@ supersedes:
 One tool for everything the vault sends to the library, and for checking what is there:
 
 ```
-python $SKILL/scripts/library.py <text|translation|commentary|audio> <command> --env <dev|testing|prod> [notes or folders] [options]
+python $SKILL/scripts/library.py <text|translation|commentary|transliteration|audio> <command> --env <dev|testing|prod> [notes or folders] [options]
 ```
 
 Run it from the vault root. It builds every payload with the vault's **own** shared
@@ -48,6 +49,7 @@ the rest of this skill.
 | `text` | `$SOURCE_TEXTS` (`file_type: root-text` / `edition`) | — |
 | `translation` | `$TRANSLATIONS` (`file_type: translation`) | `root_text:`; aligned from its `![[root#^id]]` transclusions, else block N to root block N when the block ids match |
 | `commentary` | `$COMMENTARIES` (`file_type: commentary`) | `root_text:`; aligned commentary → root from its transclusions |
+| `transliteration` | `$SOURCES/Transliteration/` (`file_type: transliteration`, `script:` ISO 15924 code) | `transliteration_of:` the root note; each block goes to the root segment of the same block id (the `![[root#^id]]` transclusions are for the editor only, never sent) |
 | `audio` | `$SOURCES/Audio/<text>/audio/*-recitation.md` | `root_text:`; cues from the note's Mapping table |
 
 - The environment (`--env`), always named; dev unless the person names another. Each runs
@@ -101,6 +103,23 @@ the rest of this skill.
 | `delete` | `--only alignment,toc,yigchungs,durchens,footnotes,tags` (texts never) | `--only cues,recording,audio` | yes |
 | `verify` | everything not ok, and frontmatter/ledger agreement | sizes, cues, deletions | no |
 
+`transliteration` takes `status`, `push` (`--only edition,yigchungs,durchens,footnotes`),
+`update` (`--only content,yigchungs,durchens,footnotes,confirm`) and `verify`; `replace` and
+`delete` are refused (no re-segmentation for transliterations yet; editions are never deleted).
+
+**Text and edition without segments (`--no-segmentation`).**
+`push --only text,edition --no-segmentation` (transliteration: `--only edition`) creates the text
+and its edition with metadata and content but **no segmentation** — the API needs only `metadata`
+on `POST /v2/texts/{id}/editions` (checked on dev and prod). Use it when a text must exist in the
+library (for a collection, say) before its segmentation is final. The content and the absence of
+segments are read back; the ledger records `segmentation_pending`. **The server refuses it for a
+`critical` edition** (testing, 2026-12-12: 422 "Critical editions must have
+segmentation_annotation", after the text was already created), so the plan now skips such notes as
+`no-segmentation-refused` before any POST; other edition types are untested. `status` then reports
+`segmentation-missing` and compares nothing else (no toc, annotations or alignment are sent). A
+transliteration of such a root goes without segments too. Adding the segments later
+(`POST /v2/editions/{id}/segmentation`, after any content patch) is not built yet.
+
 Notes default to the kind's whole folder; name notes or folders to work on part of them.
 `--report` writes `$SYSTEM/reports/<env>/<kind>-<command>.md`.
 
@@ -110,6 +129,19 @@ Notes default to the kind's whole folder; name notes or folders to work on part 
 = this text's block, `target_segment_reference` = the root's. Earlier versions of this skill
 sent translations the other way (root → translation); `status` reports those as
 `alignment-reversed`.
+
+**Transliterations.** A transliteration is an *edition of
+the root's text*, not a text of its own: `POST /v2/texts/{root text}/editions` with
+`metadata {type: "transliteration", script, source}`, the content and segmentation, and
+`transliteration_of {edition_id: root edition}`. Every segment's reference must be a segment
+of the root edition (the note's block ids are the root's). No text, table of contents or
+alignment is made. `GET /v2/editions/{root edition}/transliterations?script=` lists them;
+`transliteration_of.stale` turns true when the root's content changes, and
+`POST /v2/editions/{id}/transliteration/confirm` clears it. `transliteration` commands stop on
+an environment whose API has no transliterations (dev and prod have them, December 2026). `phonetics_for` (who it is written for, e.g. `english`, `french`) is sent as written and
+stored as given. Like `script`, it is set only at creation: there is
+no PATCH of an edition's metadata. Edition fields an environment does not accept are left out
+and named in the plan.
 
 ## Output
 
@@ -141,6 +173,10 @@ sent translations the other way (root → translation); `status` reports those a
 }
 ```
 
+`$SYSTEM/ledgers/<env>/transliterations.json`: per transliteration note, `edition_id`,
+`root_text_id`, `transliteration_of_edition_id`, `script`, and `confirmed` (date) once a stale
+one was confirmed. The root's ids are read from `texts.json` (else the root note's frontmatter).
+
 `$SYSTEM/ledgers/<env>/audio.json`: per audio note, `audio_id`, `recording_id`, `sha256`,
 `file`, `recording` (format, size, duration, edition), `cues` (count, date), and the
 `replaced` / `deleted` history. Add `$SYSTEM/ledgers/` to `.gitignore`: the ledgers are
@@ -167,6 +203,14 @@ dev audio and recording belongs to which note** — keep a backup.
 | `blocked` | the linter or parser refused the note (reason quoted) → fix the note, never the check |
 | `gone` / `edition-mismatch` | the server and the records disagree → stop and report. On testing (or dev) right after a refresh from prod, `gone` is expected for whatever was pushed only there; say so, and leave the ledger alone (Rule 11) |
 | `ids-stale` | (frontmatter environment only) a frontmatter id is gone from the server and one clear successor is there — e.g. the `toc_id` after a TOC was replaced → `update --only ids`, which writes only that frontmatter line and the ledger (Rule 13) |
+
+Transliteration: `new`, `ok`, `content-patchable`, `resegment-needed` (ask a developer),
+`<annotation>-missing` / `-differs` / `-extra`, `root-not-on-env` (push the root first),
+`refs-not-in-root` (a block id names no segment of the root edition: fix the note),
+`duplicate` (the root already has a transliteration with this script and exactly this content,
+made outside the vault or by another note: not created twice), `stale` (the root's content
+changed after it was made: check the note against the root, then `update --only confirm`),
+`script-differs` / `phonetics_for-differs` / `root-differs` (set only at creation: ask a developer), `gone`, `blocked`.
 
 Audio: `new`, `partial`, `cues-pending` / `cues-changed` / `cues-extra`, `file-changed`,
 `audio-details` / `recording-details` / `recording-edition`, `blocked`, `text-not-on-env`,
@@ -207,7 +251,8 @@ left alone, so a text never gets the same recitation twice.
    read back before the next; a failure stops there and the ledger and map say how far it
    got. Each old segment maps to at most one new segment (a split maps to its first part;
    the rest stay unmapped). Show the person the map's method and its non-1:1 rows
-   (`segment-mapping` preview) before sending, and **ask whether the old -> new id map is
+   (`segment-mapping` preview) before sending (Chinese is matched character by
+   character), and **ask whether the old -> new id map is
    needed**: sending refuses without `--map` or `--no-map` (dev/testing: usually not
    needed, `--map` for now while testing; prod: ask).
 6. **Before any re-segmentation the links are checked in both directions** — translations,
@@ -351,6 +396,13 @@ apply as for the tool's own commands.
 `resegment-needed` with the same references and line count → `scripts/line_patch.py` (whole-line
 replaces, Rule 14), then `update --only toc` and the annotations; a real change of segments,
 or `refs-renumbered` → `replace` (Rule 6); `ids-stale` → `update --only ids`.
+
+**A transliteration (phonetics) is ready** — the root text must be on that environment first.
+`library.py transliteration status --env dev <note>` → `new` → `transliteration push --env dev <note>`
+→ read the plan to the person; on yes, add `--yes` → `status` → `ok`. The plan names any
+frontmatter field the environment's API has no place for: it is left out of the request, not
+sent — say so to the person. `script` and `phonetics_for` cannot be changed after the push:
+check them before sending.
 
 **New recordings (audio)** — skill `convert-audio` (WAV → AAC .m4a, exact length) →
 `python $SYSTEM/scripts/audio_notes_to_m4a.py --write` (points the notes at the .m4a) →

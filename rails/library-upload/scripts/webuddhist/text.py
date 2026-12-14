@@ -16,6 +16,8 @@ the root. States (a note can have several):
                        (the server's own span arithmetic, replayed)          -> update --only content
   resegment-needed     boundaries or segment types differ (split/merge/retype) -> replace (gated)
   refs-renumbered      content and spans identical, only references differ  -> replace (gated)
+  segmentation-missing the edition was pushed with --no-segmentation: text, edition and content are
+                       there, no segments yet (nothing else is compared until they are)
   toc|yigchungs|durchens|footnotes-missing   none on the environment         -> push --only <kind>
   toc|yigchungs|durchens|footnotes-differs   not the note's                  -> update --only <kind>
   toc|yigchungs|durchens|footnotes-extra     on the environment, none in the note -> delete --only <kind>
@@ -86,6 +88,8 @@ FIX = {
     "link-differs": "cannot be patched (set only at creation): ask a developer",
     "edition-mismatch": "check by hand (verify)", "gone": "check by hand (verify)", "blocked": "fix the note",
     "ids-stale": "update --only ids",
+    "segmentation-missing": "pushed without segments (--no-segmentation); the segments, table of contents, "
+                            "annotations and alignment are a later step",
     "tags-extra": "delete --only tags (ask first: a tag may have been attached outside the vault on purpose)",
 }
 for _a in ANNOTATIONS:
@@ -238,12 +242,18 @@ class Ctx:
     full_replace: bool = False   # developer: re-segment every named note, even when in-place patching would do
     seg_map: bool | None = None  # replace: the person said the old -> new segment id map is needed (True) or not
     unsupported: set = field(default_factory=set)   # annotation kinds this environment's API lacks
+    no_segmentation: bool = False  # push: create the text and edition (metadata + content) without segments
 
 
 def _segments(client, eid):
     out, off = [], 0
     while True:
-        page = client.get(f"/v2/editions/{eid}/segmentation/segments?limit=200&offset={off}")
+        try:
+            page = client.get(f"/v2/editions/{eid}/segmentation/segments?limit=200&offset={off}")
+        except ApiError as exc:
+            if off == 0 and exc.status == 404:   # an edition pushed with --no-segmentation has none
+                return []
+            raise
         out += page.get("items", [])
         if not page.get("has_more") or not page.get("items"):
             return out
@@ -399,6 +409,9 @@ def _compare_edition(it: Item):
     new = it.p["edition"]
     b_refs, b_spans, b_types = _shape(new["segmentation"]["segments"])
     l_refs, l_spans, l_types = _shape(it.live_segs or [])
+    if not it.live_segs and b_refs:
+        same = "same content" if new["content"] == it.live_content else "the content differs from the note"
+        return "segmentation-missing", f"no segments on the environment yet ({same}; the note has {len(b_refs)})"
     renum = b_refs != l_refs
     if b_spans_equal_types_differ(b_spans, l_spans, b_types, l_types):
         n = sum(1 for x, y in zip(b_types, l_types) if x != y)
@@ -762,6 +775,16 @@ def _post_text(it, ctx):
 
 def _post_edition(it, ctx):
     ed = it.p["edition"]
+    if ctx.no_segmentation:
+        body = {k: v for k, v in ed.items() if k != "segmentation"}
+        out = ctx.client.post(f"/v2/texts/{it.text_id}/editions", body, timeout=300)
+        it.ids["edition_id"] = out["id"]
+        msg = _record(it, ctx, edition_id=out["id"], segmentation_pending=time.strftime("%Y-%m-%d"))
+        if ctx.client.get(f"/v2/editions/{out['id']}/content") != ed["content"]:
+            raise ApiError(f"edition {out['id']} was stored, but its content reads back different")
+        if _segments(ctx.client, out["id"]):
+            raise ApiError(f"edition {out['id']} was stored without segments, but segments read back")
+        return f"edition {out['id']}, content read back, no segments (as asked)" + msg
     out = ctx.client.post(f"/v2/texts/{it.text_id}/editions", ed, timeout=300)
     it.ids["edition_id"] = out["id"]
     msg = _record(it, ctx, edition_id=out["id"])
@@ -1173,6 +1196,11 @@ def plan_push(states, ctx, only):
             p.problem = "a new text needs both `text` and `edition` in --only"
         if not p.problem and new:
             p.problem = _creation_problem(it, ctx)
+        if (not p.problem and ctx.no_segmentation and want["edition"]
+                and (it.p.get("edition", {}).get("metadata", {}).get("type") == "critical")):
+            # Seen on testing 2026-12-12: 422 "Critical editions must have segmentation_annotation".
+            # Refuse before any POST, so no text is left behind without its edition.
+            p.problem = "no-segmentation-refused: the library requires segments on a critical edition"
         if not p.problem and want["alignment"] and it.pairs is None:
             p.problem = f"alignment-blocked: {f.get('alignment-blocked', 'no alignment pairs')}"
         if not p.problem and want["alignment"] and not new and ("refs-renumbered" in f or "resegment-needed" in f):
@@ -1184,8 +1212,9 @@ def plan_push(states, ctx, only):
                 p.steps.append(Step(f"POST /v2/texts  ({title[:40]}{link})", lambda it=it: _post_text(it, ctx)))
             if want["edition"]:
                 ed = it.p["edition"]
-                p.steps.append(Step(f"POST /v2/texts/<text>/editions  ({len(ed['content'])} chars, "
-                                    f"{len(ed['segmentation']['segments'])} segments)",
+                segs = ("no segmentation (--no-segmentation)" if ctx.no_segmentation
+                        else f"{len(ed['segmentation']['segments'])} segments")
+                p.steps.append(Step(f"POST /v2/texts/<text>/editions  ({len(ed['content'])} chars, {segs})",
                                     lambda it=it: _post_edition(it, ctx)))
             if want["toc"]:
                 p.steps.append(Step(f"POST /v2/editions/<edition>/table-of-contents  ({len(it.p['toc'])} top section(s))",

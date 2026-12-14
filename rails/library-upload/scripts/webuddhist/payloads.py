@@ -65,7 +65,8 @@ def _load(folder, name, key=None, default=None):
 
 
 def build(path, kind, keep_edits=False) -> dict:
-    """-> {text, edition, toc (sections), yigchungs, durchens, footnotes, alignment (pairs), lint}."""
+    """-> {text, edition, toc (sections), yigchungs, durchens, footnotes, alignment (pairs),
+    transliteration (script, transliteration_of … for file_type transliteration), lint}."""
     path = Path(path).resolve()
     linter, parser = _tools(kind)
     stem = path.stem
@@ -100,6 +101,7 @@ def build(path, kind, keep_edits=False) -> dict:
             "durchens": _load(folder, f"{stem}.durchens.json", "durchens", []),
             "footnotes": _load(folder, f"{stem}.footnotes.json", "footnotes", []),
             "alignment": _load(folder, f"{stem}.alignment.json", "alignments", None),
+            "transliteration": _load(folder, f"{stem}.transliteration.json", default=None),
             "lint": json.loads(ok.read_text(encoding="utf-8")),
         }
     finally:

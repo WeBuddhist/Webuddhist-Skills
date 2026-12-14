@@ -51,7 +51,8 @@ reference); the other four are **unmapped**. Several old segments may map to the
 | `resegment` | boundaries and/or content differ | **by content** (below) |
 
 For `resegment`, character spans mean nothing across the two versions, so both contents are
-read: each is tokenised (Tibetan syllables / words; spaces, tsheg, shad and other punctuation
+read: each is tokenised (Tibetan syllables / words / single Chinese
+characters; spaces, tsheg, shad and other punctuation
 ignored), the two token sequences are diffed, and every matched token votes for the pair
 (old segment it sits in, new segment it lands in). A pair carrying at least 20 % of its old or
 its new segment is an overlap; a smaller one (a boundary moved by a syllable or two) is
