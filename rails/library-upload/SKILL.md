@@ -49,7 +49,7 @@ the rest of this skill.
 | `text` | `$SOURCE_TEXTS` (`file_type: root-text` / `edition`) | — |
 | `translation` | `$TRANSLATIONS` (`file_type: translation`) | `root_text:`; aligned from its `![[root#^id]]` transclusions, else block N to root block N when the block ids match |
 | `commentary` | `$COMMENTARIES` (`file_type: commentary`) | `root_text:`; aligned commentary → root from its transclusions |
-| `transliteration` | `$SOURCES/Transliteration/` (`file_type: transliteration`, `script:` ISO 15924 code) | `transliteration_of:` the root note; each block goes to the root segment of the same block id (the `![[root#^id]]` transclusions are for the editor only, never sent) |
+| `transliteration` | `$TRANSLITERATIONS` (`file_type: transliteration`, `script:` ISO 15924 code) | `transliteration_of:` the root note; each block goes to the root segment of the same block id (the `![[root#^id]]` transclusions are for the editor only, never sent) |
 | `audio` | `$SOURCES/Audio/<text>/audio/*-recitation.md` | `root_text:`; cues from the note's Mapping table |
 
 - The environment (`--env`), always named; dev unless the person names another. Each runs

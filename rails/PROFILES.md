@@ -37,6 +37,7 @@ left to right; a later stage never writes back into an earlier one.
 | `$SOURCE_TEXTS` | `1-SOURCES/Text/` | Root texts (canonical, citable) |
 | `$COMMENTARIES` | `1-SOURCES/Commentaries/` | Commentaries |
 | `$TRANSLATIONS` | `1-SOURCES/Translations/` | Existing human translations |
+| `$TRANSLITERATIONS` | `1-SOURCES/Transliteration/` | Human-made transliterations (phonetics, other scripts) |
 | `$REFERENCES` | `1-SOURCES/References/` | Secondary literature |
 | `$RAILS` | `2-RAILS/` | Derived, reusable structure |
 | `$SECTIONS` | `2-RAILS/Sections/` | Per-TOC-node summaries |
