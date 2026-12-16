@@ -101,5 +101,8 @@ These skills are `profile: rails-vault` — their scripts use the vault layout
   `machine-translate` / `zeroshot-translate` Mode 3 output is a first look, not a
   release candidate — regenerate it through `graded-translate` and run
   `commentary-fact-check` before upload.
+- **A whole text, straight from the root to the library:** `translation-pipeline`. It
+  starts in English, because `keyword-extractor` only works on English; the root words
+  found that way are the keyword list for every other language.
 - **Never translate in `section-summary` Phase 1.** That phase's original-language
   terminology is the evidence `bilingual-glossary` and `term-definition` read.

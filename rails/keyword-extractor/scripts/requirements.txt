@@ -1,0 +1,5 @@
+# steps 1 to 3
+yake
+# only for generate_idf_corpus.py (step 0)
+scikit-learn
+nltk

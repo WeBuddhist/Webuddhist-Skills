@@ -13,7 +13,7 @@ segmentation + TOC workflows replaced.)
 ---
 
 
-**88 canonical skills, consolidated from 216 source files across 13 repos.**
+**90 canonical skills, consolidated from 218 source files across 13 repos.**
 
 ### `library/annotate-root-text`
 
@@ -333,6 +333,12 @@ segmentation + TOC workflows replaced.)
 - `21-taras-rails/4-SYSTEM/Skills/english-keyword-extraction/SKILL.md`
 - `abhidhamma-rails/4-SYSTEM/Skills/pali-keyword-extraction/SKILL.md`
 
+### `rails/keyword-extractor`
+
+*profile: `rails-vault`* — absorbs 1 source file(s):
+
+- `abhidhamma-rails/4-SYSTEM/Skills/keyword-extractor/SKILL.md`
+
 ### `rails/keyword-standardize`
 
 *profile: `rails-vault`* — absorbs 0 source file(s):
@@ -586,6 +592,12 @@ segmentation + TOC workflows replaced.)
 *profile: `rails-vault`* — absorbs 1 source file(s):
 
 - `21-taras-rails/4-SYSTEM/Skills/translation-alignment-check/SKILL.md`
+
+### `rails/translation-pipeline`
+
+*profile: `rails-vault`* — absorbs 1 source file(s):
+
+- `abhidhamma-rails/4-SYSTEM/Skills/translation-pipeline/SKILL.md`
 
 ### `rails/translation-qa`
 

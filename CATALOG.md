@@ -3,11 +3,11 @@
 Every skill in this repo. Generated from each skill's own frontmatter —
 run `python3 tools/build-catalog.py` after adding or changing one.
 
-- **84** text-processing skills in [`rails/`](rails/README.md)
+- **86** text-processing skills in [`rails/`](rails/README.md)
 - **4** library ingestion skills in [`library/`](library/README.md)
 - **19** org & engineering skills at the repo root
 
-The rails and library skills consolidate **216**
+The rails and library skills consolidate **218**
 skill files from 13 repos. See [`PROVENANCE.md`](PROVENANCE.md)
 for the full mapping. Retired skills are kept in [`deprecated/`](deprecated/README.md) for
 reference and are never installed.
@@ -111,6 +111,7 @@ reference and are never installed.
 | [`term-localization`](rails/term-localization/SKILL.md) | Translate a text's key terms in the term-localization table into the track's target languages, deriving each rendering from the commentary-based Meaning… | 1 |
 | [`keyword-standardize`](rails/keyword-standardize/SKILL.md) | Standardise the target-language keywords of a block-ID'd Tibetan text before it is translated, when no human translation in that language exists to attest… | 0 |
 | [`zh-keyword-standardize`](rails/zh-keyword-standardize/SKILL.md) | Alias of `keyword-standardize` (Chinese) | 0 |
+| [`keyword-extractor`](rails/keyword-extractor/SKILL.md) | Run three scripts in order (TF-IDF words, YAKE phrases, merge by block) on an English draft translation, to get one keyword list per block ID. English only | 1 |
 
 ### Summaries & context
 
@@ -132,6 +133,7 @@ reference and are never installed.
 
 | Skill | Does | Absorbs |
 |---|---|---|
+| [`translation-pipeline`](rails/translation-pipeline/SKILL.md) | Translate one text into one language from start to finish: split, first draft, keywords, keyword map, word senses, termbase, final translation, review,… | 1 |
 | [`machine-translate`](rails/machine-translate/SKILL.md) | Produce a zero-shot machine-baseline translation of a block-ID'd source text by calling a translation API on small batches of adjacent blocks, threading… | 4 |
 | [`zeroshot-translate`](rails/zeroshot-translate/SKILL.md) | Translate a block-ID'd source text into a target language in one pass, either as a full citable track triangulated against a second source language and… | 3 |
 | [`graded-translate`](rails/graded-translate/SKILL.md) | Produce an audience-graded, term-consistent translation of a block-ID'd verse text into any target language: first build a per-grade keyword termbase for… | 6 |
