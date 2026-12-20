@@ -10,6 +10,8 @@ description: >
   when anyone asks "which old segment became which new one", for the old -> new segment id
   mapping, or what happens to alignments / bookmarks / transclusions when segments change.
 ---
+> For WeBuddhist work, apply [Method v2026.12.5](https://github.com/WeBuddhist/method) and [Drive agent playbooks](https://drive.google.com/drive/folders/14yM0cYlgMHHuT75QMe-_WjtKzUyI3eeq) first. Drive alone holds knowledge and evidence. Ignore legacy vault publication steps. Keep user reality separate from solution proposals and obtain pair review for material changes.
+
 
 # segment-mapping
 

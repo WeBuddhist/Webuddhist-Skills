@@ -236,7 +236,7 @@ Pre-existing skills at the repo root — GitHub workflow, API and docs work. Not
 | [`conversion-validation`](conversion-validation/SKILL.md) | Validate XML etext files using bdrc-etext-sync, then zip and upload to Google Drive on success |
 | [`create-sub-issues`](create-sub-issues/SKILL.md) | General-purpose agent to ANY GitHub Project, pick a project board, break down tasks |
 | [`design-engineer`](design-engineer/SKILL.md) | This skill encodes philosophy on UI polish, component design, animation decisions, and the invisible details that make software feel great inspire and… |
-| [`discord-feedback-digest`](discord-feedback-digest/SKILL.md) | Pull messages and screenshots from the WeBuddhist Discord UX-feedback channel and write a prioritized, deduped digest (lanes Dev / Design / Localization,… |
+| **discord-feedback-digest** | Manual GitHub Action | Drive User Evidence and native Google Docs only |
 | [`documentation_generator`](documentation_generator/SKILL.md) | OpenPecha Organization Mode **⚠ no frontmatter — not discoverable by Claude; needs `name:` + `description:`** |
 | [`frontend-backend`](frontend-backend/SKILL.md) | Full stack developer for TypeScript/Next.js and backend APIs; follows folder structure, endpoint standards, and Be Sure change discipline |
 | [`frontend_design`](frontend_design/SKILL.md) | Create distinctive, production-grade frontend interfaces with high design quality |

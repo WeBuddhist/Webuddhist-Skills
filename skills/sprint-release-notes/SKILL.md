@@ -12,6 +12,8 @@ description: >
  Also trigger when the user wants to publish release notes to their respective repos.
  This skill requires a GitHub PAT token and a GitHub Project Board URL.
 ---
+> For WeBuddhist work, apply [Method v2026.12.5](https://github.com/WeBuddhist/method) and [Drive agent playbooks](https://drive.google.com/drive/folders/14yM0cYlgMHHuT75QMe-_WjtKzUyI3eeq) first. Drive alone holds knowledge and evidence. Ignore legacy vault publication steps. Keep user reality separate from solution proposals and obtain pair review for material changes.
+
 
 # Sprint Release Notes Generator
 

@@ -2,6 +2,8 @@
 name: openpecha-backend-codebase
 description: "Master guide for the OpenPecha backend codebase \u2014 a Tibetan Buddhist digital library API. Use when working on any code in openpecha-backend: writing routes, database queries, models, annotations, tests, or when the user asks about how this project works, its patterns, or conventions."
 ---
+> For WeBuddhist work, apply [Method v2026.12.5](https://github.com/WeBuddhist/method) and [Drive agent playbooks](https://drive.google.com/drive/folders/14yM0cYlgMHHuT75QMe-_WjtKzUyI3eeq) first. Drive alone holds knowledge and evidence. Ignore legacy vault publication steps. Keep user reality separate from solution proposals and obtain pair review for material changes.
+
 
 # OpenPecha Backend Master Guide
 

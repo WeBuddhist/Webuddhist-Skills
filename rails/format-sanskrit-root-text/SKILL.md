@@ -17,6 +17,8 @@ supersedes:
   - webuddhist-library-data-pipeline/skills/format-sanskrit-root-text/SKILL.md
   - data-pipeline/skills/format-sanskrit-root-text/SKILL.md
 ---
+> For WeBuddhist work, apply [Method v2026.12.5](https://github.com/WeBuddhist/method) and [Drive agent playbooks](https://drive.google.com/drive/folders/14yM0cYlgMHHuT75QMe-_WjtKzUyI3eeq) first. Drive alone holds knowledge and evidence. Ignore legacy vault publication steps. Keep user reality separate from solution proposals and obtain pair review for material changes.
+
 
 > **Locations.** `$SKILL` is this skill's own directory. All other `$NAME`
 > paths resolve per repo — see `rails/PROFILES.md`. Block ID and heading rules
