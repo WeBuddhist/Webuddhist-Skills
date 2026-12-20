@@ -83,6 +83,7 @@ class Tests(unittest.TestCase):
             self.reply["items"][0]["route"] = route
             buf, _ = fd.render(fd.records([self.row], self.reply), {})
             self.assertIn(label.encode(), ZipFile(buf).read("word/document.xml"))
+            self.assertIn(fd.REVIEW_DOCS[route].encode(), ZipFile(buf).read("word/_rels/document.xml.rels"))
         self.assertRaises(ValueError, fd.records, [self.row], dict(items=[], non_feedback=[]))
 
     @patch.object(Path, "read_text", return_value=__import__("json").dumps(

@@ -24,6 +24,12 @@ DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 CHANNELS = ("1488485129058783272", "1554423633282338836")
 ROUTES = {"reality": "User Constitution review", "request": "Solution Journal",
           "commitment": "Decision log", "incident": "Authorized pair"}
+REVIEW_DOCS = {
+    "reality": "14zsw2jGzpEdsptQI26ygAUNEz8oTdIswP5oyuRuJ0Jg",
+    "request": "1xWwGPR0AmjqV5cx2OUAujzfh4RNmmDq1UweWtUSE0Z4",
+    "commitment": "1-yr0BrOYHcDOQIN_O6P-XdTFhyS6liZXMtjLvOYty9o",  # Decisions tab
+    "incident": "1-GuE9PKexGQ0ziTPG4ADg0QD-kpVi7bUHD1kJnSh180",  # private review instructions
+}
 TYPES = {"direct observation", "user report", "measurement", "team assumption", "AI hypothesis"}
 
 
@@ -92,7 +98,8 @@ def render(items, seen):
         route = ROUTES[item["route"]]
         if item["priority"] == "P0":
             route += " • urgent review by authorized pair"
-        doc.add_paragraph("Proposed destination — " + route)
+        link(doc.add_paragraph("Proposed destination — "), route,
+             "https://docs.google.com/document/d/" + REVIEW_DOCS[item["route"]] + "/edit")
         if item.get("done"):
             doc.add_paragraph("Reported fixed • technical and user validation pending")
         for r in item["sources"]:
@@ -159,6 +166,9 @@ class Drive:
         require(sum("inlineObjectElement" in e for e in elements) == int(props["images"]),
                 "Image conversion incomplete")
         for key, value in props.items():
+            if key.startswith("route"):
+                require("https://docs.google.com/document/d/" + REVIEW_DOCS[value] + "/edit" in links,
+                        "Missing review link")
             if key.startswith("src"):
                 require(any(url and url.endswith("/" + value) for url in links), "Missing source link")
 
@@ -217,6 +227,8 @@ class Drive:
         cited = sorted({s for item in items for s in item["evidence"]})
         props.update({f"src{i}": s.split(":")[-1] for i, s in enumerate(cited)})
         props.update({f"img{i}": digest for i, digest in enumerate(images)})
+        routes = sorted({item["route"] for item in items})
+        props.update({f"route{i}": route for i, route in enumerate(routes)})
         require(len(props) <= 30, "Split oversized evidence batch")
         self.check_folder()
         result = self.files.create(body={"name": ("TEST ONLY • " if pilot else "") + "Feedback • " + rows[0]["timestamp"][:10]

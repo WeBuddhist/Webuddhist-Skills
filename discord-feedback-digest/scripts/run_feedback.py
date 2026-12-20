@@ -30,7 +30,7 @@ def process(rows, drive, stage, done, shots, incremental, analyze=classify):
             pending[key] = r
     batch = []
     for row in sorted(pending.values(), key=lambda r: int(r["id"])):
-        if batch and (len(batch) >= 10 or sum(2 + len(r["images"]) for r in batch + [row]) > 27):
+        if batch and (len(batch) >= 10 or sum(2 + len(r["images"]) for r in batch + [row]) > 23):
             drive.publish(batch, analyze(batch, stage), shots, incremental)
             done.update(map(source, batch))
             batch = []
