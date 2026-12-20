@@ -237,6 +237,7 @@ Pre-existing skills at the repo root — GitHub workflow, API and docs work. Not
 | [`create-sub-issues`](create-sub-issues/SKILL.md) | General-purpose agent to ANY GitHub Project, pick a project board, break down tasks |
 | [`design-engineer`](design-engineer/SKILL.md) | This skill encodes philosophy on UI polish, component design, animation decisions, and the invisible details that make software feel great inspire and… |
 | **discord-feedback-digest** | Manual GitHub Action | Drive User Evidence and native Google Docs only |
+| [`feel-together`](feel-together/SKILL.md) | Debrief a meeting, voice reflection or screen demonstration and prepare linked Drive evidence for review |
 | [`documentation_generator`](documentation_generator/SKILL.md) | OpenPecha Organization Mode **⚠ no frontmatter — not discoverable by Claude; needs `name:` + `description:`** |
 | [`frontend-backend`](frontend-backend/SKILL.md) | Full stack developer for TypeScript/Next.js and backend APIs; follows folder structure, endpoint standards, and Be Sure change discipline |
 | [`frontend_design`](frontend_design/SKILL.md) | Create distinctive, production-grade frontend interfaces with high design quality |
