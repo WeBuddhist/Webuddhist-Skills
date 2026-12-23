@@ -1,5 +1,11 @@
 # WeBuddhist agent instructions
 
+At the start of each task, open the [WeBuddhist OS User Constitution](https://docs.google.com/document/d/1QlQdJQ0dpukpElOcbaCc_gxaAStXCJap9xraYzijIoE/edit)
+in Google Drive and read the latest version across all tabs. Check its review status.
+Treat draft claims as provisional and use the relevant product or partner Constitution
+for local decisions. If access is missing or the read is incomplete, say so before
+relying on it. Keep the document in Drive and link to it from GitHub.
+
 Read the latest approved [Method](https://github.com/WeBuddhist/method) at task start.
 Baseline v2026.12.5. Check the [Drive index](https://docs.google.com/document/d/1ARDYb3V1TB45fTET_C2NxIIAxcIISVu2MUUGUuBz8AM/edit),
 [glossary](https://docs.google.com/document/d/1wLtbMmRtK4hIsa_iZS8yw2grtbW0SltkYnrb7l0MUWU/edit),
