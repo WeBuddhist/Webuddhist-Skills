@@ -49,7 +49,7 @@ from . import text as T
 from .api import ApiError, items
 from .ledger import Ledger
 from .plan import NotePlan, Step
-from .vault import FOLDERS, FRONTMATTER_ENV, VAULT, rel
+from .vault import FRONTMATTER_ENV, VAULT, rel
 
 ANNOTATIONS = ("yigchungs", "durchens", "footnotes")
 FIX = {

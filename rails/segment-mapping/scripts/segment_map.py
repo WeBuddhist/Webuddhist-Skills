@@ -52,7 +52,7 @@ def main(argv=None):
     for it in sorted(states, key=lambda s: s.title):
         if not it.live_segs or not it.p.get("edition"):
             continue
-        m = T.segment_map(it)
+        m = T.segment_map(it, ctx)
         totals[m["method"]] = totals.get(m["method"], 0) + 1
         if m["method"] == "identical" and not a.all:
             continue

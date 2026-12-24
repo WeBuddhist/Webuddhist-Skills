@@ -53,7 +53,16 @@ def _find_vault() -> Path:
 VAULT = _find_vault()
 CONFIG_FILE = VAULT / "4-SYSTEM" / "library-upload.json"
 CONFIG = json.loads(CONFIG_FILE.read_text(encoding="utf-8")) if CONFIG_FILE.is_file() else {}
-FOLDERS = {k: VAULT / v for k, v in {**DEFAULT_FOLDERS, **CONFIG.get("folders", {})}.items()}
+_FOLDERS = {k: [VAULT / x for x in ([v] if isinstance(v, str) else v)]
+            for k, v in {**DEFAULT_FOLDERS, **CONFIG.get("folders", {})}.items()}
+FOLDERS = {k: v[0] for k, v in _FOLDERS.items()}        # the main folder of each kind
+
+
+def folders(kind) -> list:
+    """Every folder that holds notes of a kind (library-upload.json `folders`: one path, or a list)."""
+    return _FOLDERS[kind]
+
+
 FRONTMATTER_ENV = CONFIG.get("frontmatter_env", "prod")
 LEDGERS = VAULT / "4-SYSTEM" / "ledgers"
 TOOLS = VAULT / CONFIG.get("tools", "4-SYSTEM/scripts")

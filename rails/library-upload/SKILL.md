@@ -49,7 +49,8 @@ the rest of this skill.
 | `text` | `$SOURCE_TEXTS` (`file_type: root-text` / `edition`) | — |
 | `translation` | `$TRANSLATIONS` (`file_type: translation`) | `root_text:`; aligned from its `![[root#^id]]` transclusions, else block N to root block N when the block ids match |
 | `commentary` | `$COMMENTARIES` (`file_type: commentary`) | `root_text:`; aligned commentary → root from its transclusions |
-| `transliteration` | `$TRANSLITERATIONS` (`file_type: transliteration`, `script:` ISO 15924 code) | `transliteration_of:` the root note; each block goes to the root segment of the same block id (the `![[root#^id]]` transclusions are for the editor only, never sent) |
+| `transliteration`, format A | `$TRANSLITERATIONS` (`file_type: edition`, `lang_tag: bo-phonetics` or `bo-phonetics-zh`) | `root_text:` and the same block ids; stored as an edition **inside the root's text** |
+| `transliteration`, format B | the same folder (`file_type: transliteration`, `script:` ISO 15924 code) | `transliteration_of:` the root note; each block goes to the root segment of the same block id (the `![[root#^id]]` transclusions are for the editor only, never sent) |
 | `audio` | `$SOURCES/Audio/<text>/audio/*-recitation.md` | `root_text:`; cues from the note's Mapping table |
 
 - The environment (`--env`), always named; dev unless the person names another. Each runs
@@ -88,9 +89,87 @@ the rest of this skill.
 {
   "frontmatter_env": "prod",
   "folders": {"translation": "3-TRANSFORMATIONS/Translations"},
-  "environments": {"staging": {"url": "https://…", "protected": false, "key_dotenv": ["staging_api_key"]}}
+  "environments": {"staging": {"url": "https://…", "protected": false, "key_dotenv": ["staging_api_key"]}},
+  "reader_text": {"ed_note": "—", "strip_emphasis": true}
 }
 ```
+
+  A kind's folder may also be a list of folders, e.g. `"translation": ["1-SOURCES/Translations",
+  "3-TRANSFORMATIONS/Translations/En-Translations"]`: all of them are read when no notes are named.
+
+  `reader_text` changes only what is sent, never the notes: `ed_note` is what readers get in place of an
+  editorial note `[Ed: …]` (the segment stays), and `strip_emphasis` drops the asterisks of *emphasis*.
+
+## Transliterations
+
+Two note formats are supported, and `library.py` picks by the notes' `file_type`. Notes of both formats
+cannot go in one run: name the notes of one.
+
+| | Format A: `file_type: edition` (phonetics) | Format B: `file_type: transliteration` |
+|---|---|---|
+| Commands | `status`, `push`, `replace`, `delete --only edition`, `verify` | `status`, `push`, `update`, `verify` |
+| `push --only` | `edition,yigchungs` | `edition,yigchungs,durchens,footnotes`; also `--no-segmentation` |
+| Changed content | `replace` | `update --only content` when every boundary is kept |
+| Root changed (`stale`) | `replace` | `update --only confirm` |
+| Script and reader | from `lang_tag` | `script:` and `phonetics_for:` |
+| Segment with only an `[Ed: …]` note | left out | sent, as the `reader_text` `ed_note` text, if set |
+
+Never change the format of a note that is already on the library just to use the other commands: its `script`
+and `phonetics_for` there were set at creation and cannot be changed.
+
+**Format A.** A transliteration is not a text of its own: the library stores it as an edition of type `transliteration`
+in the root's text, with a script (`Latn`, `Hans`), who it is for (`en`, `zh`) and a link to the root edition.
+It has no title, licence, category or credits of its own, so it shows under the **root's licence**: tell the
+person before sending phonetics that are not public. Push the root text first. Only `status`, `push`
+(`--only edition,yigchungs`), `replace`, `delete --only edition` (below) and `verify` exist for this format. A segment that holds only an `[Ed: …]` note is
+left out, and *emphasis* asterisks are dropped. A push that timed out after the library had stored the edition
+shows as `unrecorded`: `push` then records its id and sends nothing twice.
+
+`replace` brings a sent transliteration up to its note, with the Rule 5 sequence, and then confirms to the
+library that it matches the root (`stale` goes away). If only the root changed and the transliteration still
+equals its note, `replace` sends just that confirmation. It needs `--dev` (Rule 6) and `--map` / `--no-map`.
+A replace that stopped partway shows as `unfinished`: run `replace` again and it resumes.
+
+### Re-segmenting a root that has transliterations
+
+**The backend refuses it (API 2.16.1).** It answers 409 to deleting a root's segmentation while any
+transliteration edition of that root exists; taking the transliterations' own segments away does not help
+(tried on prod 2026-12-22, and undone). So the transliteration **editions** are deleted first and created
+again at the end. They get **new edition ids**: anything outside the library that stores the old ones (the
+studio, an app) must be moved with the edition id map. Changes that keep every segment of the root need none
+of this: they still go in place (`update --only content`).
+
+It is a developer's call (`--dev`), for format A notes only. Tell the person, before the first step, that the
+phonetics are missing from the library until the last one, and that a deleted edition id never comes back.
+Every step is a dry run first, then `--yes` (prod: `--confirm prod`) after their yes:
+
+| # | Command | What it does |
+|---|---------|--------------|
+| 1 | `transliteration delete --only edition --dev <every phonetics note of that root>` | saves each edition (content, segments with their ids, yigchungs) to the ledger, then deletes it |
+| 2 | `text replace --dev --map <root>` | the root's new segmentation (Rule 5) |
+| 3 | `translation replace --dev --map <notes>` (and `commentary replace`) | the same for what is aligned to it |
+| 4 | `translation push --only alignment <notes>` | only if `status` says `alignment-differs` |
+| 5 | `transliteration push <notes>` | creates the editions again, writes the new ids into the notes, and writes both maps |
+| 6 | `status` and `verify` for each kind | everything `ok` |
+| 7 | skill `segment-id-remap` | sends the segment id maps and the edition id maps to the studio |
+
+Step 1 refuses, and deletes nothing, when: a transliteration of the same root is not named in the run (one
+left behind still blocks the root); the root does not need a re-segmentation; the note has a segment the root
+note does not have (it could not be created again); or recordings or alignments hang on the edition. Do steps
+1 to 5 in one sitting. A run that stops partway is continued by running the same command again.
+
+**The two maps of step 5**, in `4-SYSTEM/reports/<env>/` (git-ignored):
+
+- `edition-id-maps/<note>.json`, the edition id map, in the studio's format:
+
+  ```json
+  {"text": [{"old_edition_id": "…", "new_edition_id": "…"}]}
+  ```
+- `segment-id-maps/<note>.json`, the segment id map, as `replace --map` writes it
+  (`"new_segment_id": "deleted"` when a segment is gone).
+
+The saved editions stay in `4-SYSTEM/ledgers/<env>/recreated-editions/<old edition id>.json`. Between steps 1
+and 5 that file is the **only** record of the old segment ids: never delete it.
 
 ## Commands
 
@@ -103,7 +182,7 @@ the rest of this skill.
 | `delete` | `--only alignment,toc,yigchungs,durchens,footnotes,tags` (texts never) | `--only cues,recording,audio` | yes |
 | `verify` | everything not ok, and frontmatter/ledger agreement | sizes, cues, deletions | no |
 
-`transliteration` takes `status`, `push` (`--only edition,yigchungs,durchens,footnotes`),
+`transliteration` (format B; format A is described above) takes `status`, `push` (`--only edition,yigchungs,durchens,footnotes`),
 `update` (`--only content,yigchungs,durchens,footnotes,confirm`) and `verify`; `replace` and
 `delete` are refused (no re-segmentation for transliterations yet; editions are never deleted).
 
@@ -130,7 +209,7 @@ Notes default to the kind's whole folder; name notes or folders to work on part 
 sent translations the other way (root → translation); `status` reports those as
 `alignment-reversed`.
 
-**Transliterations.** A transliteration is an *edition of
+**Transliterations, format B.** A transliteration is an *edition of
 the root's text*, not a text of its own: `POST /v2/texts/{root text}/editions` with
 `metadata {type: "transliteration", script, source}`, the content and segmentation, and
 `transliteration_of {edition_id: root edition}`. Every segment's reference must be a segment
@@ -153,6 +232,8 @@ and named in the plan.
   `replace` or `update --only toc` deletes a table of contents and posts a new one, the new
   `toc_id` replaces the deleted one in the frontmatter at once; and `status` flags any
   frontmatter id that no longer exists there as `ids-stale` (fix: `update --only ids`).
+  Likewise a phonetics edition that was deleted and created again: `push` replaces the old
+  `edition_id` in its note.
   **Every** environment's ids go to the ledgers
   `$SYSTEM/ledgers/<env>/texts.json` and `audio.json` (keyed by the note's vault path).
 - Reports in `$SYSTEM/reports/<env>/`.
@@ -189,6 +270,8 @@ dev audio and recording belongs to which note** — keep a backup.
 |-------|----------------------|
 | `ok` | matches the note |
 | `new` | not on this environment → `push` |
+| `edition-missing` | the text is there but empty: its upload stopped partway (for example, creating it timed out) → `push`, which adds the content to that same text and makes no second one |
+| `unfinished-unclear` | an empty text has this title, but it is not certain that this note made it → stop and report; never push |
 | `details-changed` | title / alt titles / license / category / bdrc / date / authors, or tags the note has and the library lacks → `update --only details` (tags are only ever added) |
 | `content-patchable` | content edits that keep every segment boundary (the server's own span arithmetic, replayed) → `update --only content` |
 | `resegment-needed` | a split, merge or retype → `replace` (gated) |
@@ -204,7 +287,11 @@ dev audio and recording belongs to which note** — keep a backup.
 | `gone` / `edition-mismatch` | the server and the records disagree → stop and report. On testing (or dev) right after a refresh from prod, `gone` is expected for whatever was pushed only there; say so, and leave the ledger alone (Rule 11) |
 | `ids-stale` | (frontmatter environment only) a frontmatter id is gone from the server and one clear successor is there — e.g. the `toc_id` after a TOC was replaced → `update --only ids`, which writes only that frontmatter line and the ledger (Rule 13) |
 
-Transliteration: `new`, `ok`, `content-patchable`, `resegment-needed` (ask a developer),
+Transliteration, format A: `new`, `ok`, `yigchungs-missing`, `root-not-on-env`, `unrecorded`, `differs`, `stale`,
+`waiting-for-root` (its edition was deleted and the root is not re-segmented yet: do that, then `push`),
+`maps-missing` (created again, but its id maps are not written yet → `push`), `unfinished`, `twin-unclear`, `gone`, `blocked`; `status` prints what to do for each.
+
+Transliteration, format B: `new`, `ok`, `content-patchable`, `resegment-needed` (ask a developer),
 `<annotation>-missing` / `-differs` / `-extra`, `root-not-on-env` (push the root first),
 `refs-not-in-root` (a block id names no segment of the root edition: fix the note),
 `duplicate` (the root already has a transliteration with this script and exactly this content,
@@ -234,7 +321,8 @@ left alone, so a text never gets the same recitation twice.
    `skip` / `blocked` line, and only after their clear yes run it with `--yes`; then
    `status` / `verify`.
 3. **Never delete and re-create a text.** Its `text_id` is referenced everywhere; there
-   is no `--recreate`. `translation_of` / `commentary_of` can only be set at creation.
+   is no `--recreate`. (The one thing that is deleted and created again is a transliteration *edition*, when
+   its root must be re-segmented: see Transliterations.) `translation_of` / `commentary_of` can only be set at creation.
 4. **Content edits that keep every segment boundary go in place** (`update --only content`),
    proven by replaying the server's span arithmetic. Alignments survive; recordings that
    follow the edition are named in the plan — check `audio status` afterwards.
@@ -424,6 +512,8 @@ server's storage; an audio can be deleted only once it has no recordings.
 - [ ] The plan was shown and agreed before any `--yes`.
 - [ ] `status` afterwards shows `ok` for what was sent; every remaining state reported.
 - [ ] No `--dev` without the person saying they are a developer.
+- [ ] Phonetics deleted for a re-segmentation are all back (`transliteration status` → `ok`), and their segment
+      and edition id maps are written and, if the person wants, sent to the studio.
 - [ ] Content corrections: operations sorted bottom to top, replay tested, the result shown to
       the person and their approval given before anything was sent; no re-segment to get an
       edit in (Rule 14).

@@ -10,8 +10,11 @@ Run from the vault root. Kinds (default folders; override in 4-SYSTEM/library-up
   commentary   1-SOURCES/Commentaries  aligned commentary -> root from transclusions
   audio        1-SOURCES/Audio         audio notes: audio, recordings, cues (only where the API has /v2/audios)
   transliteration  1-SOURCES/Transliteration  phonetics etc.: an edition of the root's text, segment by
-               segment by block id (only where the API has transliterations); push, update
-               (content, yigchungs, durchens, footnotes, confirm), status, verify
+               segment by block id (only where the API has transliterations). Two note formats:
+               file_type transliteration (webuddhist/transliteration.py): status, push, update
+               (content, yigchungs, durchens, footnotes, confirm), verify;
+               file_type edition + lang_tag bo-phonetics[-zh] (webuddhist/translit.py): status,
+               push (edition, yigchungs), replace, verify
 
 Commands:
   status   each note's state on the environment (read-only)
@@ -25,6 +28,9 @@ Commands:
            alignments re-sent through the map -> annotations again; refused for a linked text
            unless --dev. Sending needs --map or --no-map: ask the person whether the old -> new
            segment id map is needed (each old segment maps to at most one new one).
+           transliteration (file_type edition notes): the same, then confirmed as matching the root (--dev).
+  delete   transliteration (file_type edition notes) --only edition, with --dev: save the edition, then delete
+           it, so that its root can be re-segmented; `push` creates it again and writes the id maps.
            audio: the file changed -> new recording on the same audio, old one deleted, cues again.
   delete   text kinds: --only alignment|toc|yigchungs|durchens|footnotes|tags (texts never;
            tags: only the tags on the environment that the note's tag_ids do not list; prints a
@@ -76,6 +82,7 @@ ONLY = {
     ("transliteration", "update"): (("content", "yigchungs", "durchens", "footnotes", "confirm"),
                                     ("content", "yigchungs", "durchens", "footnotes", "confirm")),
 }
+ONLY[("transliteration", "delete")] = (("edition",), ())     # file_type edition only (check_transliteration)
 for _k in TEXT_KINDS:
     _push = ("text", "edition", *ANN) + (("alignment",) if _k != "text" else ())
     ONLY[(_k, "push")] = (_push, _push)
@@ -104,6 +111,45 @@ def api_has(client, path):
     except ApiError:
         return None
     return path in (spec or {}).get("paths", {})
+
+
+def check_transliteration(a):
+    """-> "edition" or "transliteration": the format of the named notes (their file_type). Refuses a
+    mix of both, and what the format's module cannot do."""
+    from webuddhist import frontmatter as FM
+    from webuddhist import text as T
+    from webuddhist import translit as P
+    found = collections.Counter()
+    for p in T.collect("transliteration", a.paths):
+        try:
+            fm = FM.read(p)
+        except Exception:  # noqa: BLE001
+            continue
+        if fm.get("file_type") == "transliteration":
+            found["transliteration"] += 1
+        elif fm.get("file_type") == "edition" and fm.get("lang_tag") in P.KINDS:
+            found["edition"] += 1
+    if len(found) > 1:
+        raise SystemExit(f"these notes are in two formats ({found['edition']} with file_type edition, "
+                         f"{found['transliteration']} with file_type transliteration): name the notes of one format")
+    if not found:
+        raise SystemExit("no transliteration notes there (file_type transliteration, or file_type edition with "
+                         f"lang_tag {' / '.join(P.KINDS)})")
+    fmt = next(iter(found))
+    if fmt == "edition":
+        if a.command not in ("status", "push", "replace", "delete", "verify"):
+            raise SystemExit("transliteration notes with file_type edition have only status, push, replace, "
+                             "delete --only edition and verify")
+        if a.no_segmentation:
+            raise SystemExit("--no-segmentation is not supported for transliteration notes with file_type edition")
+        asked = {x.strip() for v in a.only or [] for x in v.split(",") if x.strip()}
+        if asked & {"durchens", "footnotes"}:
+            raise SystemExit("transliteration notes with file_type edition: --only edition, yigchungs")
+    elif a.command in ("replace", "delete"):
+        raise SystemExit(f"transliteration {a.command}: not supported for file_type transliteration (no "
+                         "re-segmentation yet; editions are never deleted; annotations are synced with "
+                         "`update --only <kind>`)")
+    return fmt
 
 
 def print_status(states, env, fix):
@@ -170,6 +216,9 @@ def main(argv=None):
                     help="write a Markdown report (default: 4-SYSTEM/reports/<env>/<kind>-<command>.md)")
     a = ap.parse_args(argv)
 
+    fmt = check_transliteration(a) if a.kind == "transliteration" else None
+    if a.kind == "transliteration" and a.full_replace:
+        raise SystemExit("--full-replace is for texts, translations and commentaries")
     env = envs.get(a.env)
     if env.key_dotenv and not env.api_key():
         raise SystemExit(f"{env.name} needs its own API key: add {env.key_dotenv[0]}=… to the git-ignored .env "
@@ -179,7 +228,7 @@ def main(argv=None):
     if a.full_replace and (a.command != "replace" or not a.dev):
         raise SystemExit("--full-replace works only with `replace` and --dev")
     if a.seg_map is not None and (a.command != "replace" or a.kind == "audio"):
-        raise SystemExit("--map / --no-map go only with `text|translation|commentary replace`")
+        raise SystemExit("--map / --no-map go only with `replace` (not for audio)")
     if a.command == "replace" and a.kind != "audio" and a.yes and a.seg_map is None:
         raise SystemExit("Refused: re-segmenting gives every segment a new id. Ask the person whether the "
                          "old -> new segment id map is needed (is anything outside the library pointing at "
@@ -226,15 +275,21 @@ def main(argv=None):
         if api_has(client, "/v2/editions/{edition_id}/transliterations") is False:
             raise SystemExit(f"{env.name} has no transliteration editions yet: it runs a build from before them "
                              f"(see {env.url}/__/health). They go to the environments that have them.")
-        if a.command in ("replace", "delete"):
-            raise SystemExit(f"transliteration {a.command}: not supported (no re-segmentation for transliterations "
-                             "yet; editions are never deleted; annotations are synced with `update --only <kind>`)")
-        from webuddhist import transliteration as TL
-        ctx = TL.Ctx(env=env, client=client, ledger=Ledger(env.name, "transliterations"),
-                     roots=Ledger(env.name, "texts"), edition_fields=TL.edition_fields(client),
-                     no_segmentation=a.no_segmentation)
-        states = TL.assess_all(a.paths, ctx, keep_edits=sending)
-        mod, fix = TL, TL.FIX
+        if fmt == "edition":
+            from webuddhist import text as T
+            from webuddhist import translit as P
+            ctx = T.Ctx(env=env, client=client, ledger=Ledger(env.name, "transliterations"), dev=a.dev,
+                        seg_map=a.seg_map)
+            ctx.root_ledger = Ledger(env.name, "texts")
+            states = P.assess_all(a.paths, ctx)
+            mod, fix = P, P.FIX
+        else:
+            from webuddhist import transliteration as TL
+            ctx = TL.Ctx(env=env, client=client, ledger=Ledger(env.name, "transliterations"),
+                         roots=Ledger(env.name, "texts"), edition_fields=TL.edition_fields(client),
+                         no_segmentation=a.no_segmentation)
+            states = TL.assess_all(a.paths, ctx, keep_edits=sending)
+            mod, fix = TL, TL.FIX
     else:
         from webuddhist import text as T
         ctx = T.Ctx(env=env, client=Client(env), ledger=Ledger(env.name, "texts"), dev=a.dev,

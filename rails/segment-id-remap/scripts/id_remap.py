@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""Send segment id maps to the WeBuddhist studio, which moves its own records (sub-tasks,
-tag segments, verse bookmarks, recitation play times, live-edition settings) from each old
-segment id to the new one.
+"""Send id maps to the WeBuddhist studio, which moves its own records from each old id to the
+new one: segment id maps (sub-tasks, tag segments, verse bookmarks, recitation play times,
+live-edition settings) and edition id maps (whatever the studio keeps by edition).
 
     python 4-SYSTEM/Skills/segment-id-remap/scripts/id_remap.py <map files or folders> [--yes]
            [--url URL] [--log FILE]
 
   <map files or folders>  segment id maps: {"segment": [{"old_segment_id", "new_segment_id"}]}
+                          edition id maps: {"text": [{"old_edition_id", "new_edition_id"}]}
                           (a folder: every *.json in it except *.detail.json)
   --yes                   send (without it: only lists what would be sent)
-  --url                   default https://studio.webuddhist.com/api/v1/cms/admin/id-remap/segments
+  --url                   the id-remap address, default https://studio.webuddhist.com/api/v1/cms/admin/id-remap;
+                          segment maps go to <url>/segments, edition maps to <url>/texts
   --log FILE              also write every response to FILE (JSON)
 
-One POST per map, one at a time, the file's JSON as the body. A response whose
+One POST per map, one at a time. Entries whose old and new id are the same are left out (the
+studio refuses the whole map otherwise: 400 "old and new segment id must differ"). A response whose
 `updated_counts` are all 0 and `skipped` is empty is quiet ("nothing pointed at these
 segments"); anything else is printed in full and counted, so it can be reported.
 
@@ -29,7 +32,10 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-URL = "https://studio.webuddhist.com/api/v1/cms/admin/id-remap/segments"
+URL = "https://studio.webuddhist.com/api/v1/cms/admin/id-remap"
+KINDS = {"segment": ("segments", "old_segment_id", "new_segment_id"),     # key in the map -> endpoint, id names
+         "text": ("texts", "old_edition_id", "new_edition_id")}
+MAX = 5000                                                                # entries the studio takes per request
 TOKEN_NAMES = ("bearer_token", "BEARER_TOKEN")
 
 
@@ -73,13 +79,25 @@ def maps(paths) -> list:
     return out
 
 
-def load(f: Path) -> dict:
+def load(f: Path) -> tuple:
+    """-> (kind, body to send, how many unchanged entries were left out)."""
     data = json.loads(f.read_text(encoding="utf-8"))
-    seg = data.get("segment") if isinstance(data, dict) else None
-    if not isinstance(seg, list) or not all(isinstance(x, dict) and x.get("old_segment_id") and x.get("new_segment_id")
-                                            for x in seg):
-        raise ValueError('not a segment id map: expected {"segment": [{"old_segment_id", "new_segment_id"}, …]}')
-    return data
+    kind = next(iter(data)) if isinstance(data, dict) and len(data) == 1 else None
+    if kind not in KINDS:
+        raise ValueError('not an id map: expected {"segment": [{"old_segment_id", "new_segment_id"}, …]} '
+                         'or {"text": [{"old_edition_id", "new_edition_id"}, …]}')
+    _, old, new = KINDS[kind]
+    rows = data[kind]
+    if not isinstance(rows, list) or not all(isinstance(x, dict) and x.get(old) and x.get(new) for x in rows):
+        raise ValueError(f'every entry of "{kind}" needs {old} and {new}')
+    if kind == "text" and any(x[new] == "deleted" for x in rows):
+        raise ValueError('an edition id map needs the real new id: "deleted" is for segments only')
+    if len({x[old] for x in rows}) != len(rows):
+        raise ValueError(f"an {old} is listed twice")
+    send = [{old: x[old], new: x[new]} for x in rows if x[old] != x[new]]
+    if len(send) > MAX:
+        raise ValueError(f"{len(send)} entries: the studio takes at most {MAX} per request")
+    return kind, {kind: send}, len(rows) - len(send)
 
 
 def post(url, tok, body) -> tuple:
@@ -104,7 +122,7 @@ def quiet(resp) -> bool:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("paths", nargs="+", help="segment id map files or folders")
+    ap.add_argument("paths", nargs="+", help="segment id map / edition id map files or folders")
     ap.add_argument("--yes", action="store_true", help="send (without it nothing is sent)")
     ap.add_argument("--url", default=URL)
     ap.add_argument("--log", help="write every response to this JSON file")
@@ -112,7 +130,7 @@ def main(argv=None):
 
     files = maps(a.paths)
     if not files:
-        raise SystemExit("no segment id maps found in the given paths")
+        raise SystemExit("no id maps found in the given paths")
     tok = token()
     if a.yes and not tok:
         raise SystemExit("no bearer token: add bearer_token=… to the git-ignored .env (never paste it into chat)")
@@ -120,17 +138,22 @@ def main(argv=None):
     log, noted, failed = [], [], 0
     for i, f in enumerate(files, 1):
         try:
-            body = load(f)
+            kind, body, same = load(f)
         except (ValueError, OSError) as exc:
             print(f"[{i}/{len(files)}] SKIP {f.name}: {exc}")
             failed += 1
             continue
-        n = len(body["segment"])
-        if not a.yes:
-            print(f"[{i}/{len(files)}] would POST {n} segment(s)  {f}")
+        n, what = len(body[kind]), {"segment": "segment", "text": "edition"}[kind]
+        left = f", {same} unchanged left out" if same else ""
+        if not n:
+            print(f"[{i}/{len(files)}] nothing to send{left}  {f}")
             continue
-        status, resp = post(a.url, tok, body)
-        log.append({"file": str(f), "status": status, "response": resp})
+        url = f"{a.url.rstrip('/').removesuffix('/segments').removesuffix('/texts')}/{KINDS[kind][0]}"
+        if not a.yes:
+            print(f"[{i}/{len(files)}] would POST {n} {what} id(s){left} to {url}  {f}")
+            continue
+        status, resp = post(url, tok, body)
+        log.append({"file": str(f), "url": url, "status": status, "response": resp})
         if not 200 <= status < 300:
             print(f"[{i}/{len(files)}] FAILED {status} {f.name}: {json.dumps(resp, ensure_ascii=False)[:500]}")
             failed += 1

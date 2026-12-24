@@ -51,12 +51,19 @@ reference); the other four are **unmapped**. Several old segments may map to the
 | `resegment` | boundaries and/or content differ | **by content** (below) |
 
 For `resegment`, character spans mean nothing across the two versions, so both contents are
-read: each is tokenised (Tibetan syllables / words / single Chinese
-characters; spaces, tsheg, shad and other punctuation
+read: each is tokenised (Tibetan syllables / words / single Chinese characters, never across a
+line's edge; spaces, tsheg, shad and other punctuation
 ignored), the two token sequences are diffed, and every matched token votes for the pair
 (old segment it sits in, new segment it lands in). A pair carrying at least 20 % of its old or
 its new segment is an overlap; a smaller one (a boundary moved by a syllable or two) is
 *minor*, shown and never used. Each old segment maps to the first new segment it overlaps.
+
+**Placeholders ("—").** A live segment of punctuation only has no text to match, so by content it would
+always look deleted, even when the note now has the real text there. In a translation or commentary it
+follows the root line it is aligned to: old segment -> its root line on the environment -> that line in the
+root note -> the segment of the note that renders it. If the note renders that line nowhere, the
+placeholder really is deleted. The summary says how many were matched this way ("5 placeholder(s) matched
+through their root line"); their rows show 0 chars.
 
 What happened is reported per group of overlapping segments:
 
@@ -115,6 +122,10 @@ Its steps, each read back before the next:
 Afterwards check the texts aligned to it: the re-sent alignment is the *live* one moved
 through the map; if a translation note's own pairs differ, `push --only alignment` makes it
 the note's.
+
+**A root that has transliterations** cannot be re-segmented while those editions exist: they are deleted
+first and created again afterwards, which also gives an **edition id map** (library-upload, "Re-segmenting a
+root that has transliterations"). The finished maps go to the studio with the `segment-id-remap` skill.
 
 ## Translations and commentaries: take the root's references
 
