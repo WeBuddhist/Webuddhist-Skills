@@ -2,6 +2,8 @@
 name: validate-bdrc-etext
 description: Validate XML etext files using bdrc-etext-sync, then zip and upload to Google Drive on success. Use when the user provides an IE_ID folder (e.g., IE3KG218) and asks to validate, check, QA, or upload the XML files inside it.
 ---
+> For WeBuddhist work, apply [Method v2026.12.5](https://github.com/WeBuddhist/method) and [Drive agent playbooks](https://drive.google.com/drive/folders/14yM0cYlgMHHuT75QMe-_WjtKzUyI3eeq) first. Drive alone holds knowledge and evidence. Ignore legacy vault publication steps. Keep user reality separate from solution proposals and obtain pair review for material changes.
+
 
 # BDRC Etext XML Validation & Upload
 

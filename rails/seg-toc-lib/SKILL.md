@@ -9,6 +9,8 @@ description: >
   the model rule (Gemini API by default, agents only when asked) and each step's text check.
 profile: rails-vault
 ---
+> For WeBuddhist work, apply [Method v2026.12.5](https://github.com/WeBuddhist/method) and [Drive agent playbooks](https://drive.google.com/drive/folders/14yM0cYlgMHHuT75QMe-_WjtKzUyI3eeq) first. Drive alone holds knowledge and evidence. Ignore legacy vault publication steps. Keep user reality separate from solution proposals and obtain pair review for material changes.
+
 
 # seg-toc-lib — shared scripts and prompts of the segmentation + TOC workflows
 

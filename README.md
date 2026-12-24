@@ -1,5 +1,7 @@
 # Webuddhist-Skills
 
+[Agent instructions and Drive references](AGENTS.md)
+
 The shared skill library for WeBuddhist / OpenPecha. One canonical copy of every
 skill the team uses, so the same job is not re-implemented in each new repo.
 
