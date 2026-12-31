@@ -26,7 +26,7 @@ GROUPS = [
                       ["add-toc","tag-inline-toc","outline-extract",
                        "structural-outline-ingest","spine-map"]),
  ("Block IDs & transclusion",
-                      ["add-block-ids","transclusion"]),
+                      ["add-block-ids","transclusion","tibetan-segment"]),
  ("Metadata & frontmatter",
                       ["frontmatter","extract-source-metadata","property-creator","author-metadata-sync"]),
  ("Terminology & glossaries",

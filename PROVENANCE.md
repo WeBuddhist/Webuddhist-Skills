@@ -13,7 +13,7 @@ segmentation + TOC workflows replaced.)
 ---
 
 
-**90 canonical skills, consolidated from 218 source files across 13 repos.**
+**91 canonical skills, consolidated from 221 source files across 16 repos.**
 
 ### `library/annotate-root-text`
 
@@ -570,6 +570,14 @@ segmentation + TOC workflows replaced.)
 
 - `21-taras-rails/4-SYSTEM/Skills/tibetan-ocr-quality/SKILL.md`
 - `bodhisattvacharyavatara-rails/4-SYSTEM/Skills/tibetan-ocr-quality/SKILL.md`
+
+### `rails/tibetan-segment`
+
+*profile: `rails-vault`* — absorbs 3 source file(s):
+
+- `Guru-Padmasambhava-monlam-rails/4-SYSTEM/Skills/tibetan-segment/SKILL.md`
+- `Kagyu-monlam-rails/4-SYSTEM/Skills/tibetan-segment/SKILL.md`
+- `Sakya-monlam-rails/4-SYSTEM/Skills/tibetan-segment/SKILL.md`
 
 ### `rails/transclusion`
 

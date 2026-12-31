@@ -3,12 +3,12 @@
 Every skill in this repo. Generated from each skill's own frontmatter —
 run `python3 tools/build-catalog.py` after adding or changing one.
 
-- **86** text-processing skills in [`rails/`](rails/README.md)
+- **87** text-processing skills in [`rails/`](rails/README.md)
 - **4** library ingestion skills in [`library/`](library/README.md)
 - **19** org & engineering skills at the repo root
 
-The rails and library skills consolidate **218**
-skill files from 13 repos. See [`PROVENANCE.md`](PROVENANCE.md)
+The rails and library skills consolidate **221**
+skill files from 16 repos. See [`PROVENANCE.md`](PROVENANCE.md)
 for the full mapping. Retired skills are kept in [`deprecated/`](deprecated/README.md) for
 reference and are never installed.
 
@@ -89,6 +89,7 @@ reference and are never installed.
 |---|---|---|
 | [`add-block-ids`](rails/add-block-ids/SKILL.md) | Add Obsidian block IDs to a text so every verse, prose block, and heading can be cited and transcluded | 7 |
 | [`transclusion`](rails/transclusion/SKILL.md) | Insert Obsidian block-transclusion links (`![[root#^N-V]]`) for root-text verses into a commentary or a second version of the root text, placing each… | 5 |
+| [`tibetan-segment`](rails/tibetan-segment/SKILL.md) | Segment a Tibetan liturgical or root text (prayers, aspirations, sādhanas, rituals, sūtras for recitation) into chantable segments: verse lines grouped… | 3 |
 
 ### Metadata & frontmatter
 
