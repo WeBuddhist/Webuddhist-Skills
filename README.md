@@ -10,6 +10,7 @@ rails/      text processing — intake, structure, terminology, translation, cla
 library/    getting an annotated text into the WeBuddhist library backend
 deprecated/ retired skills, kept for reference — never installed
 tools/      build-catalog.py — regenerates CATALOG.md and PROVENANCE.md
+tests/      tests of the scripts that use the library API
 */          org & engineering skills — GitHub workflow, API, docs, design
 ```
 
@@ -127,6 +128,9 @@ python3 tools/build-catalog.py
 ```
 
 which regenerates `CATALOG.md` and `PROVENANCE.md` from the skills' frontmatter.
+
+The library API is at `https://library.webuddhist.com/api`, and
+https://library.webuddhist.com/api/llms.txt explains how to use it.
 
 Every skill needs `name:`, `description:`, `profile:` and — if it replaces
 anything — `supersedes:`. A skill with no frontmatter cannot be discovered or

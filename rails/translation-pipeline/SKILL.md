@@ -313,7 +313,7 @@ A text without any notes goes the same way; its table is just empty.
 
 1. Run `library-upload`: `status` first, then a test environment for the main text and the subtitle copy. Show the plan, send after the yes, check that `status` says `ok`.
 2. The same on prod, with a separate yes.
-3. If the text is already in the library, its content is changed in place. Never re-segment or replace an edition without asking.
+3. If the text is already in the library, `update` changes it in place, and its segments keep their ids. Ask before segments are removed.
 
 **Report** at every stop: what was done, the results of the checks, what needs a decision, and what is not yet committed or uploaded.
 

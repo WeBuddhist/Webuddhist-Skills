@@ -1,4 +1,4 @@
-"""Minimal HTTP client for one library environment (standard library only)."""
+"""A small HTTP client for one library environment, with only the standard library."""
 from __future__ import annotations
 
 import json
@@ -6,9 +6,12 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from http.client import HTTPException
+from itertools import count
 from pathlib import Path
+from urllib.parse import urlencode
 
-from .envs import Env
+MAX_TRIES = 3
 
 
 class ApiError(RuntimeError):
@@ -18,76 +21,84 @@ class ApiError(RuntimeError):
 
 
 class Client:
-    def __init__(self, env: Env):
+    def __init__(self, env):
         self.env = env
+        self.headers = env.headers()
 
-    def call(self, method, path, body=None, ctype=None, timeout=60):
-        """-> parsed JSON (or None for an empty body). Raises ApiError. GETs retry twice on network errors."""
-        data = body
-        if body is not None and ctype is None:
-            data, ctype = json.dumps(body, ensure_ascii=False).encode("utf-8"), "application/json"
-        tries = 3 if method == "GET" else 1
-        for attempt in range(tries):
-            req = urllib.request.Request(self.env.url + path, data=data, method=method)
-            if ctype:
-                req.add_header("Content-Type", ctype)
-            for k, v in self.env.headers().items():
-                req.add_header(k, v)
+    def call(self, method, path, body=None, content_type="application/json", timeout=300):
+        """Send a request and return the JSON of the response.
+
+        A GET is repeated when the connection drops. A change is repeated only when the library answers that it
+        didn't make it: while a new release is installed, it asks to try again later.
+        """
+        data = body if body is None or isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
+        headers = {**self.headers, "Content-Type": content_type}
+        request = urllib.request.Request(self.env.url + path, data, headers, method=method)
+        for attempt in count(1):
             try:
-                with urllib.request.urlopen(req, timeout=timeout) as resp:
-                    raw = resp.read().decode("utf-8")
-                    return json.loads(raw) if raw else None
-            except urllib.error.HTTPError as exc:
-                detail = exc.read().decode("utf-8", errors="replace")[:600]
-                raise ApiError(f"HTTP {exc.code} from {method} {path} on {self.env.name}: {detail}",
-                               exc.code) from None
-            except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
-                if attempt + 1 < tries:
-                    time.sleep(3 * (attempt + 1))
-                    continue
-                reason = getattr(exc, "reason", exc)
-                raise ApiError(f"network error for {method} {path} on {self.env.name}: {reason}") from None
+                with urllib.request.urlopen(request, timeout=timeout) as response:
+                    return json.loads(response.read() or "null")
+            except urllib.error.HTTPError as error:
+                wait = error.headers.get("Retry-After")
+                if wait is None or attempt == MAX_TRIES:
+                    detail = error.read().decode(errors="replace")[:600]
+                    message = f"HTTP {error.code} from {method} {path} on {self.env.name}: {detail}"
+                    raise ApiError(message, error.code) from None
+            except (OSError, HTTPException) as error:
+                if method != "GET" or attempt == MAX_TRIES:
+                    raise ApiError(f"no answer to {method} {path} from {self.env.name}: {error}") from None
+                wait = 3 * attempt
+            time.sleep(int(wait))
 
-    def get(self, path, timeout=60):
-        return self.call("GET", path, timeout=timeout)
+    def get(self, path, **query):
+        return self.call("GET", f"{path}?{urlencode(query, doseq=True)}" if query else path)
 
-    def get_or_none(self, path):
-        """GET that answers None for 404 (the thing does not exist on this environment)."""
+    def find(self, path):
+        """The resource, or None when it doesn't exist."""
         try:
             return self.get(path)
-        except ApiError as exc:
-            if exc.status == 404:
+        except ApiError as error:
+            if error.status == 404:
                 return None
             raise
 
-    def post(self, path, body, timeout=60):
-        return self.call("POST", path, body, timeout=timeout)
+    def pages(self, path, **query):
+        """The items of all pages."""
+        items, has_more = [], True
+        while has_more:
+            page = self.get(path, **query, offset=len(items))
+            items += page["items"]
+            has_more = page["has_more"]
+        return items
 
-    def put(self, path, body=None, timeout=60):
-        return self.call("PUT", path, body, timeout=timeout)
+    def segments(self, edition_id):
+        """The segments of the default segmentation with their text, or none when the edition has no segmentation."""
+        try:
+            return self.pages(f"/v2/editions/{edition_id}/segments")
+        except ApiError as error:
+            if error.status == 404:
+                return []
+            raise
 
-    def patch(self, path, body, timeout=60):
-        return self.call("PATCH", path, body, timeout=timeout)
+    def segmentation_id(self, edition_id):
+        """The default segmentation, which the library lists first."""
+        listed = self.get(f"/v2/editions/{edition_id}/segmentations")
+        return listed[0]["id"] if listed and listed[0]["is_default"] else None
 
-    def delete(self, path, timeout=60):
-        return self.call("DELETE", path, timeout=timeout)
-
-    def post_file(self, path, meta: dict, file: Path, ctype: str, timeout=1800):
-        """multipart POST: a `metadata` JSON field and a `file` field."""
+    def upload(self, path, metadata: dict, file: Path, content_type: str):
+        """Send a file together with its metadata."""
         boundary = uuid.uuid4().hex
-        parts = [
-            f"--{boundary}\r\nContent-Disposition: form-data; name=\"metadata\"\r\n"
-            f"Content-Type: application/json\r\n\r\n".encode(),
-            json.dumps(meta, ensure_ascii=False).encode("utf-8"), b"\r\n",
-            f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; "
-            f"filename=\"recording{Path(file).suffix.lower()}\"\r\nContent-Type: {ctype}\r\n\r\n".encode(),
-            Path(file).read_bytes(), b"\r\n", f"--{boundary}--\r\n".encode(),
-        ]
-        return self.call("POST", path, b"".join(parts), f"multipart/form-data; boundary={boundary}", timeout)
-
-
-def items(listing) -> list:
-    """A list endpoint's records, whether it answers a list or {"items": [...]}."""
-    if isinstance(listing, dict):
-        return listing.get("items", [])
-    return listing or []
+        body = b"\r\n".join([
+            f"--{boundary}".encode(),
+            b'Content-Disposition: form-data; name="metadata"',
+            b"",
+            json.dumps(metadata, ensure_ascii=False).encode(),
+            f"--{boundary}".encode(),
+            f'Content-Disposition: form-data; name="file"; filename="recording{file.suffix.lower()}"'.encode(),
+            f"Content-Type: {content_type}".encode(),
+            b"",
+            file.read_bytes(),
+            f"--{boundary}--".encode(),
+            b"",
+        ])
+        return self.call("POST", path, body, f"multipart/form-data; boundary={boundary}", timeout=1800)

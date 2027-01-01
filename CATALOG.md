@@ -3,11 +3,11 @@
 Every skill in this repo. Generated from each skill's own frontmatter —
 run `python3 tools/build-catalog.py` after adding or changing one.
 
-- **87** text-processing skills in [`rails/`](rails/README.md)
+- **86** text-processing skills in [`rails/`](rails/README.md)
 - **4** library ingestion skills in [`library/`](library/README.md)
-- **19** org & engineering skills at the repo root
+- **18** org & engineering skills at the repo root
 
-The rails and library skills consolidate **221**
+The rails and library skills consolidate **232**
 skill files from 16 repos. See [`PROVENANCE.md`](PROVENANCE.md)
 for the full mapping. Retired skills are kept in [`deprecated/`](deprecated/README.md) for
 reference and are never installed.
@@ -174,7 +174,7 @@ reference and are never installed.
 | Skill | Does | Absorbs |
 |---|---|---|
 | [`translation-alignment-check`](rails/translation-alignment-check/SKILL.md) | Report-only structural check that every translation of a text mirrors its root exactly — same segment references in the same order, same line count per… | 1 |
-| [`library-upload`](rails/library-upload/SKILL.md) | Keep the WeBuddhist library in step with a rails vault, per environment (dev, prod, …): see each note's state, upload what is missing, patch what changed… | 5 |
+| [`library-upload`](rails/library-upload/SKILL.md) | Keep the WeBuddhist library in step with a rails vault, per environment (dev, testing, prod): see how each note differs from the library, upload what is… | 16 |
 | [`convert-audio`](rails/convert-audio/SKILL.md) | Convert recitation recordings (WAV/AIFF) to small AAC .m4a files with exactly the same length, on Windows or macOS, with nothing to install | 1 |
 | [`otr-to-mapping`](rails/otr-to-mapping/SKILL.md) | Fill an audio note's Mapping table (Start/End per root-text block) from its oTranscribe .otr timestamps, check it with the audio linter, and prepare the… | 1 |
 
@@ -191,9 +191,8 @@ reference and are never installed.
 | [`aligned-corpus-intake`](rails/aligned-corpus-intake/SKILL.md) | Turn a human-made, human-segmented and human-aligned corpus — OpenPecha API downloads and Dzongsar-style Google-Docs exports (.docx Tsadel/Tsadrel… | 3 |
 | [`bilingual-to-transclusion`](rails/bilingual-to-transclusion/SKILL.md) | Convert a translation that carries the root text inline — root lines, a separator such as <br>, then the translation, block by block — into the vault's… | 1 |
 | [`commentary-realign`](rails/commentary-realign/SKILL.md) | Make a copy of a commentary that is aligned to one root text, re-aligned to a second root text that contains the same root passages (possibly several… | 1 |
-| [`edition-spacing-fix`](rails/edition-spacing-fix/SKILL.md) | Scan a published edition on the library backend for spacing errors — words run together ("whomI", "forthlike", "ofthe"), no space after punctuation… | 1 |
+| [`edition-spacing-fix`](rails/edition-spacing-fix/SKILL.md) | Scan a published edition on the library for spacing errors — words run together ("whomI", "forthlike", "ofthe"), no space after punctuation… | 1 |
 | [`segment-id-remap`](rails/segment-id-remap/SKILL.md) | Send segment id maps (old_segment_id -> new_segment_id) and edition id maps (old_edition_id -> new_edition_id) to the WeBuddhist studio's id-remap… | 0 |
-| [`segment-mapping`](rails/segment-mapping/SKILL.md) | Judge how a text's old segments (live on a WeBuddhist library environment) map onto its new segments (the vault note), and build the old -> new map of… | 0 |
 | [`translation-segment-check`](rails/translation-segment-check/SKILL.md) | Report-only, segment-by-segment check that every block of a translation is (a) aligned to the right root segment and (b) a correct translation of it, line… | 1 |
 | [`wiki-toc-import`](rails/wiki-toc-import/SKILL.md) | Take a text's table of contents from its proofread Wikisource Index page (or, failing that, its Wikipedia article) and apply it to the source files as… | 3 |
 | [`yigchung-transfer`](rails/yigchung-transfer/SKILL.md) | Carry the <small>…</small> yigchung (small-script rubric) marks of a root text over to a block-aligned translation, so the translation marks the same… | 1 |
@@ -203,12 +202,8 @@ reference and are never installed.
 
 | Skill | Replaced by |
 |---|---|
-| [`commentary-upload`](deprecated/commentary-upload/SKILL.md) | `library-upload` |
-| [`root-text-upload`](deprecated/root-text-upload/SKILL.md) | `library-upload` |
 | [`segment-commentary`](deprecated/segment-commentary/SKILL.md) | `commentary-pipeline`, `commentary-segment`, `commentary-resegment` |
 | [`toc-generate`](deprecated/toc-generate/SKILL.md) | `commentary-toc-extract`, `commentary-toc-ingest`, `root-text-toc-extract` |
-| [`translation-upload`](deprecated/translation-upload/SKILL.md) | `library-upload` |
-| [`yigchung-upload`](deprecated/yigchung-upload/SKILL.md) | `library-upload` |
 
 ---
 
@@ -243,9 +238,8 @@ Pre-existing skills at the repo root — GitHub workflow, API and docs work. Not
 | [`frontend_design`](frontend_design/SKILL.md) | Create distinctive, production-grade frontend interfaces with high design quality |
 | [`github-card-cleaner`](github-card-cleaner/SKILL.md) | You are "Issue-Refiner", an expert Agile Project Manager and Developer Assistant |
 | [`github-issue-writer`](github-issue-writer/SKILL.md) | Generate structured GitHub issue cards for the WeBuddhist team |
-| [`glossary_extraction`](glossary_extraction/SKILL.md) | Fetches Tibetan edition spans from the Pecha API, pulls related commentary and translation segments, runs UCCA (Layer 3 syntactic) and semantic gloss… |
+| [`glossary_extraction`](glossary_extraction/SKILL.md) | Reads a Tibetan edition from the WeBuddhist library with its commentary and translation segments, runs UCCA (Layer 3 syntactic) and semantic gloss… |
 | [`openAPI-spec-generator`](openAPI-spec-generator/SKILL.md) | Generate complete OpenAPI 3.0 specification YAML files from brief natural-language API requirements or from a requirements file |
-| [`openpecha-api-master`](openpecha-api-master/SKILL.md) | Master guide for the OpenPecha backend codebase — a Tibetan Buddhist digital library API. Use when working on any code in openpecha-backend: writing… |
 | [`sanity-check-github-tracker`](sanity-check-github-tracker/SKILL.md) | Org Commit Monitor **⚠ no frontmatter — not discoverable by Claude; needs `name:` + `description:`** |
 | [`sherab-assistant`](sherab-assistant/SKILL.md) | Answer Open edX questions by searching and summarizing relevant threads from discuss.openedx.org |
 | [`userback-to-githb`](userback-to-githb/SKILL.md) | **Skill Name: Userback-to-GitHub Requirements Engineer** **⚠ no frontmatter — not discoverable by Claude; needs `name:` + `description:`** |

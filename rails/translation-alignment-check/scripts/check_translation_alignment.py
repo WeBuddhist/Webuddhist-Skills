@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check_translation_alignment.py — prove that every translation mirrors its root text, structurally.
 
-No API calls unless --live. Reads the root note and every translation note with
+No API calls. Reads the root note and every translation note with
 the SAME parser the uploader uses (4-SYSTEM/scripts/parser-root-text/parser.py),
 so what is compared is exactly what would be uploaded:
 
@@ -14,15 +14,13 @@ so what is compared is exactly what would be uploaded:
                   segment refs equal the note, content carries no '#' line and no
                   heading title, TOC spans are contiguous and cover the content,
                   alignment pairs are identity and cover every segment
-  --live          the library's root segmentation and TOC (GET only): references
-                  and TOC section count equal the root note's
 
 Exit 0 when every check holds for every note, 1 otherwise. The report is a
 table per note plus a list of every failed check with the offending ids.
 
 Usage (from the vault root):
     python3 4-SYSTEM/scripts/check_translation_alignment.py                 # root + all machine tracks
-    python3 4-SYSTEM/scripts/check_translation_alignment.py --payloads --live
+    python3 4-SYSTEM/scripts/check_translation_alignment.py --payloads
     python3 4-SYSTEM/scripts/check_translation_alignment.py --root <root.md> <translation.md> ...
 """
 
@@ -36,7 +34,6 @@ import os
 import pathlib
 import re
 import sys
-import urllib.request
 
 # The skill folder ships its own parser, so the script works wherever the skill
 # is installed. VAULT is only used to resolve the default translation glob.
@@ -48,7 +45,6 @@ PARSER = SKILL_DIR / "parser-root-text/parser.py"
 _SHARED_OUT = VAULT / "4-SYSTEM" / "scripts" / "parser-root-text" / "output"
 PAYLOAD_DIR = pathlib.Path(os.environ.get(
     "PAYLOAD_DIR", _SHARED_OUT if _SHARED_OUT.is_dir() else SKILL_DIR / "parser-root-text/output"))
-BASE = os.environ.get("WEBUDDHIST_API_BASE", "https://library.webuddhist.com").rstrip("/")
 TRANS_RE = re.compile(r"!\[\[.*?#\^([A-Za-z0-9-]+)\]\]")
 
 
@@ -137,24 +133,6 @@ def analyse(P, path):
     return info
 
 
-def live_root(edition_id):
-    def get(url):
-        req = urllib.request.Request(url, headers={k: v for k, v in {
-            "X-API-Key": os.environ.get("WEBUDDHIST_API_KEY", ""),
-            "X-Application": os.environ.get("WEBUDDHIST_APP", "")}.items() if v})
-        with urllib.request.urlopen(req, timeout=60) as r:
-            return json.loads(r.read().decode("utf-8"))
-    refs, off = [], 0
-    while True:
-        d = get(f"{BASE}/v2/editions/{edition_id}/segmentation/segments?limit=200&offset={off}")
-        refs += [s["reference"] for s in d.get("items", [])]
-        if not d.get("has_more"):
-            break
-        off += len(d.get("items", []))
-    toc = get(f"{BASE}/v2/editions/{edition_id}/table-of-contents")
-    return refs, toc
-
-
 def check(root, tr, payload_dir=None):
     fails = []
     tag = tr["fm"].get("lang_tag", "?")
@@ -237,7 +215,6 @@ def main():
     ap.add_argument("--root", required=True,
                     help="the root text every translation is checked against")
     ap.add_argument("--payloads", action="store_true", help="also check the parser payloads in parser-root-text/output")
-    ap.add_argument("--live", action="store_true", help="also compare the root note against the live library root")
     args = ap.parse_args()
 
     P = load_parser()
@@ -258,21 +235,6 @@ def main():
         print(f"            note: root heading title starts with a numeral: {numerals} (editorial; translations drop it)")
 
     problems = 0
-    if args.live:
-        eid = root["fm"].get("edition_id")
-        try:
-            refs, toc = live_root(eid)
-            ok_refs = refs == root["refs"]
-            live_subs = sum(len(s.get("subsections", [])) for t in toc for s in t.get("sections", []))
-            note_subs = len(root["toc"][0]["subsections"]) if root["toc"] else 0
-            print(f"live root : edition {eid}: {len(refs)} segments {'==' if ok_refs else '!='} note; "
-                  f"TOC {len(toc)} annotation(s), {live_subs} subsections {'==' if live_subs == note_subs else '!='} note ({note_subs})")
-            if not ok_refs or live_subs != note_subs:
-                problems += 1
-        except Exception as exc:  # noqa: BLE001
-            print(f"live root : check failed: {exc}")
-            problems += 1
-
     print(f"\n{'tag':<4} {'segs':>4} {'heads':>5} {'chars':>6}  {'TOC':<28} verdict")
     results = []
     for n in notes:

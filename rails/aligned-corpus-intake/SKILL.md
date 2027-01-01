@@ -103,7 +103,7 @@ intake: {skill, adapter, date, annotations: <sidecar path>}
 ```
 
 Ids follow `rails/CONVENTIONS.md`:
-- **flat** (`id_scheme: flat`): `^N` = the human segment number, so a block id *is* the number the commentaries write. Translations aligned row-for-row keep the root's id (identity alignment, which `library-upload` requires).
+- **flat** (`id_scheme: flat`): `^N` = the human segment number, so a block id *is* the number the commentaries write. Translations aligned row-for-row keep the root's id (identity alignment).
 - **h2** (`id_scheme: h2`): headings carry their full outline path (`^3-4-2-6-7-7-0`; seven or more levels keep `######` and a bold title); body blocks are `^<top-level>-<n>`, counted through deeper headings, so content ids never exceed the parser's three parts.
 
 Sidecar (`<stem>.annotations.json`): `blocks.<id>` → `source` (raw doc, paragraph, line, rows, typed prefix, refs), `role` (lemma/body), `annotations` (every formatted run with offsets and legend meaning; projected variant readings), `comments` (Word comments with author and date), `overlays` (secondary alignments); plus `headings`, `legend`, `notes`, `ref_map` (the reference-numbering concordance), `raw_alignment` / `tsadrel` (row-level pairs), `excluded_paragraphs` (with reason).

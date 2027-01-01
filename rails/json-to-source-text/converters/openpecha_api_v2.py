@@ -2,9 +2,7 @@
 """
 openpecha_api_v2.py — converter for OpenPecha backend API v2 downloads.
 
-Source: the old production OpenPecha backend (openpecha-backend `main`,
-Firebase project `pecha-backend`), downloaded verbatim by
-`tools/openpecha-api-download.py` (bundled with this skill) into
+Source: verbatim responses of the old production OpenPecha backend in
 `0-INBOX/raw-data/openpecha-api/`. One folder per text:
 
     texts/<text_id>/text.json                       GET /v2/texts/<id>

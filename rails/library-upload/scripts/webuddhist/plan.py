@@ -1,9 +1,7 @@
-"""Plans: every write is first listed, then (only with --yes) sent, step by step.
+"""Every change is planned and printed first, and sent only with --yes.
 
-A NotePlan is the ordered list of API calls for one note. Steps of a note run in
-order and the note stops at its first failure (later steps depend on earlier
-ones); the run then continues with the next note. Each step records its own
-result in the ledger, so a failed or interrupted run can simply be repeated.
+The steps of a note depend on each other, so a note stops at its first failure, and the run goes on with the next note.
+The ids are noted as soon as the library returns them, so a run that failed can simply be repeated.
 """
 from __future__ import annotations
 
@@ -13,53 +11,64 @@ from typing import Callable
 from .api import ApiError
 
 
+class Impossible(Exception):
+    """Why a command can't do what is asked for a note."""
+
+
 @dataclass
 class Step:
-    label: str                      # what is sent, e.g. "PUT /v2/recordings/X/cues  (7 cues)"
-    run: Callable[[], object]       # does it; returns a short outcome text (or None)
+    label: str
+    run: Callable[[], str | None]                   # returns what the person should know about the result
+    details: list[str] = field(default_factory=list)
+    removes: bool = False                           # it needs --confirm-remove
 
 
 @dataclass
 class NotePlan:
-    title: str                      # short name shown to the user
-    link: str                       # Obsidian link for reports
-    steps: list = field(default_factory=list)
-    problem: str | None = None      # why nothing can be done for this note (shown, not sent)
+    title: str
+    link: str
+    steps: list[Step] = field(default_factory=list)
+    problem: str | None = None
 
 
-def execute(plans, *, yes: bool) -> dict:
-    """Print every plan; run the steps only if `yes`. -> summary with report lines."""
-    out = {"planned": 0, "done": 0, "failed": 0, "problems": 0, "lines": []}
-    for p in plans:
-        if p.problem:
-            out["problems"] += 1
-            print(f"skip   {p.title}\n         {p.problem}")
-            out["lines"].append(f"- {p.link}: **not done**: {p.problem}")
-            continue
-        if not p.steps:
-            continue
-        out["planned"] += 1
-        print(f"{'send ' if yes else 'plan '}  {p.title}")
-        results = []
-        for s in p.steps:
-            print(f"         {s.label}")
-            if not yes:
-                continue
+def make_plans(items, stop, get_steps) -> list[NotePlan]:
+    """The plan of each item that has something to do, or a reason why it can't. Flags in `stop` are such reasons."""
+    plans = []
+    for item in items:
+        plan = NotePlan(item.title, item.link)
+        plan.problem = next((f"{flag}: {detail}" for flag, detail in item.flags.items() if flag in stop), None)
+        if not plan.problem:
             try:
-                got = s.run()
-            except ApiError as exc:
-                out["failed"] += 1
-                print(f"           FAILED: {exc}")
-                results.append(f"FAILED at `{s.label}`: {exc}".replace("\n", " "))
-                break
-            if got:
-                print(f"           {got}")
-            results.append(f"`{s.label}`" + (f": {got}" if got else ""))
-        else:
+                plan.steps = get_steps(item)
+            except Impossible as reason:
+                plan.problem = str(reason)
+        if plan.steps or plan.problem:
+            plans.append(plan)
+    return plans
+
+
+def execute(plans, *, yes: bool) -> tuple[int, list[str]]:
+    """Print the plans, and run them if `yes`. Returns the number of failed notes, and lines for the report."""
+    failed, report = 0, []
+    for plan in plans:
+        if plan.problem:
+            print(f"skip   {plan.title}\n         {plan.problem}")
+            report.append(f"- {plan.link}: **not done**: {plan.problem}")
+            continue
+        print(f"{'send' if yes else 'plan'}   {plan.title}")
+        report.append(f"- {plan.link}")
+        for step in plan.steps:
+            print("\n           ".join([f"         {step.label}", *step.details]))
+            report.append(f"  - {step.label}")
             if yes:
-                out["done"] += 1
-        if yes:
-            out["lines"].append(f"- {p.link}: " + "; ".join(results))
-        else:
-            out["lines"].append(f"- {p.link}: " + "; ".join(f"`{s.label}`" for s in p.steps))
-    return out
+                try:
+                    result = step.run()
+                except ApiError as error:
+                    failed += 1
+                    result = f"FAILED: {error}"
+                if result:
+                    print(f"           {result}")
+                    report[-1] += f": {result}"
+                if result and result.startswith("FAILED"):
+                    break
+    return failed, report

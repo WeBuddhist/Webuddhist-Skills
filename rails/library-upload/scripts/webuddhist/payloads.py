@@ -25,19 +25,13 @@ import tempfile
 import unicodedata
 from pathlib import Path
 
+from .frontmatter import closing_line
 from .vault import CONFIG, TOOLS, VAULT, rel
 
 TOOLSETS = {
     "root": ("linter-root-text", "parser-root-text"),
     "commentary": ("linter-commentary", "parser-commentary"),
 }
-
-
-# Optional, in 4-SYSTEM/library-upload.json (off unless set):
-#   "reader_text": {"ed_note": "—", "strip_emphasis": true}
-# ed_note         what readers get in place of an editorial note [Ed: …]; the segment stays
-# strip_emphasis  drop the asterisks of *emphasis* (Markdown, not text)
-# The note in the vault is never changed: only the copy the parser reads.
 ED_NOTE = re.compile(r"\[Ed:[^\]]*\]")
 EMPHASIS = re.compile(r"(?<!\*)\*(?!\*)([^*\n]+)\*(?!\*)")
 
@@ -47,17 +41,15 @@ class BuildError(Exception):
 
 
 def reader_text(raw: str) -> str:
-    """The note as readers should get it, by the vault's `reader_text` setting. Frontmatter untouched."""
-    cfg = CONFIG.get("reader_text") or {}
-    end = raw.find("\n---", 3)
-    if not cfg or not raw.startswith("---") or end < 0:
-        return raw
-    head, body = raw[:end + 4], raw[end + 4:]
-    if cfg.get("ed_note"):
-        body = ED_NOTE.sub(lambda m: cfg["ed_note"], body)
-    if cfg.get("strip_emphasis"):
+    """The note as readers should get it, by the `reader_text` settings of the vault."""
+    settings, lines = CONFIG.get("reader_text", {}), raw.split("\n")
+    start = closing_line(lines) + 1
+    body = "\n".join(lines[start:])
+    if settings.get("ed_note"):
+        body = ED_NOTE.sub(lambda _: settings["ed_note"], body)
+    if settings.get("strip_emphasis"):
         body = EMPHASIS.sub(r"\1", body)
-    return head + body
+    return "\n".join([*lines[:start], body])
 
 
 def _tools(kind):
@@ -68,6 +60,11 @@ def _tools(kind):
             raise BuildError(f"{t.relative_to(VAULT) if VAULT in t.parents else t} not found: this vault needs "
                              "rails-template's shared linter and parser (4-SYSTEM/scripts/)")
     return linter, parser
+
+
+def _run(script, *paths):
+    return subprocess.run([sys.executable, *map(str, (script, *paths))], cwd=VAULT, capture_output=True,
+                          text=True, encoding="utf-8", errors="replace")
 
 
 def _find(folder: Path, name: str):
@@ -100,22 +97,42 @@ def _name_source(lint_out, stem, note):
         raw, times = p.read_bytes().decode("utf-8"), p.stat()
         was = json.loads(raw).get("source")
         if was and was != rel(note):
-            line = '"source": ' + json.dumps(was, ensure_ascii=False)
-            p.write_bytes(raw.replace(line, '"source": ' + json.dumps(rel(note), ensure_ascii=False), 1).encode("utf-8"))
+            old, new = (f'"source": {json.dumps(source, ensure_ascii=False)}' for source in (was, rel(note)))
+            p.write_bytes(raw.replace(old, new, 1).encode("utf-8"))
             os.utime(p, ns=(times.st_atime_ns, times.st_mtime_ns))
 
 
+def _filled(fields: dict) -> dict:
+    return {name: value for name, value in fields.items() if value not in (None, "", [], {})}
+
+
+def contributions(listed) -> list[dict]:
+    """The notes say `bdrc_id` and `ai_id` for what the library calls `bdrc` and `id`."""
+    names = {"bdrc_id": "bdrc", "ai_id": "id"}
+    return [{names.get(name, name): value for name, value in _filled(person).items()} for person in listed]
+
+
+def _text(fields, kind):
+    """The details of a text. Its root is left out, because that has another id on each environment, and the category of
+    a translation, because that is the root's."""
+    text = _filled({name: value for name, value in fields.items() if name not in ("translation_of", "commentary_of")})
+    category = text.pop("category_id", None)
+    if category and kind != "translation":
+        text["category_ids"] = [category]
+    if "contributions" in text:
+        text["contributions"] = contributions(text["contributions"])
+    return text
+
+
 def build(path, kind, keep_edits=False, note=None) -> dict:
-    """-> {text, edition, toc (sections), yigchungs, durchens, footnotes, alignment (pairs),
-    transliteration (script, transliteration_of … for file_type transliteration), lint}.
+    """What to send to the library: text, edition, toc, yigchungs, durchens, footnotes, and alignment (pairs).
     `note`: the vault note `path` is a temporary copy of; the lint output names it as its source."""
     path = Path(path).resolve()
     linter, parser = _tools(kind)
     stem = path.stem
     snapshot = path.read_bytes()
     try:
-        r = subprocess.run([sys.executable, str(linter), str(path)], cwd=VAULT, capture_output=True,
-                           text=True, encoding="utf-8", errors="replace")
+        r = _run(linter, path)
         lint_out = linter.parent / "output"
         if note:
             _name_source(lint_out, stem, note)
@@ -138,24 +155,24 @@ def build(path, kind, keep_edits=False, note=None) -> dict:
             if clean != source:
                 read = Path(tmp) / path.name
                 read.write_bytes(clean.encode("utf-8"))
-            p = subprocess.run([sys.executable, str(parser), str(read), str(ok)], cwd=VAULT, capture_output=True,
-                               text=True, encoding="utf-8", errors="replace")
+            p = _run(parser, read, ok)
         folder = _find(out, stem)
         if p.returncode != 0 or not folder:
             raise BuildError("parse: " + ((p.stderr or p.stdout).strip()[-400:] or "the parser failed"))
         edition = _load(folder, f"{stem}.edition.json")
         if not edition:
             raise BuildError("parse: no edition.json")
+        metadata = _filled(edition["metadata"])
+        metadata.pop("script", None)            # the library has it in `phonetics_for`, such as zh-Hant
+        sections = _load(folder, f"{stem}.toc.json", "sections")
         return {
-            "text": _load(folder, f"{stem}.text.json", default={}),
-            "edition": edition,
-            "toc": _load(folder, f"{stem}.toc.json", "sections", []),
+            "text": _text(_load(folder, f"{stem}.text.json", default={}), kind),
+            "edition": {**edition, "metadata": metadata},
+            "toc": [{"sections": sections}] if sections else [],
             "yigchungs": _load(folder, f"{stem}.yigchungs.json", "yigchungs", []),
             "durchens": _load(folder, f"{stem}.durchens.json", "durchens", []),
             "footnotes": _load(folder, f"{stem}.footnotes.json", "footnotes", []),
-            "alignment": _load(folder, f"{stem}.alignment.json", "alignments", None),
-            "transliteration": _load(folder, f"{stem}.transliteration.json", default=None),
-            "lint": json.loads(ok.read_text(encoding="utf-8")),
+            "alignment": _load(folder, f"{stem}.alignment.json", "alignments", []),
         }
     finally:
         if not keep_edits and path.read_bytes() != snapshot:

@@ -4,19 +4,17 @@ description: >
   Send segment id maps (old_segment_id -> new_segment_id) and edition id maps (old_edition_id ->
   new_edition_id) to the WeBuddhist studio's id-remap endpoints, so its own records that point at segments (sub-tasks, tag segments, verse bookmarks,
   recitation play times, live-edition settings) move from the old ids to the new ones.
-  Use after a text has been re-segmented on the library and its segment id map exists, or after a
-  transliteration edition was deleted and created again and its edition id map exists, whenever
-  asked to "remap the segment ids", "remap the edition ids", "hit the id-remap endpoint", "send the mapping to studio", or
-  to update bookmarks / plans after a re-segmentation. The person gives the map path(s) in the
-  prompt; there is no default path.
+  Use after segments of a text were merged or removed on the library and its segment id map exists,
+  whenever asked to "remap the segment ids", "remap the edition ids", "hit the id-remap endpoint",
+  "send the mapping to studio", or to update bookmarks / plans after segments changed. The person
+  gives the map path(s) in the prompt; there is no default path.
 ---
 
 # segment-id-remap
 
-After a re-segmentation (library-upload `replace`, see the `segment-mapping` skill) every
-segment has a new id. A transliteration edition that was deleted and created again (library-upload,
-"Re-segmenting a root that has transliterations") also has a new **edition** id. The library's own alignments are already moved by `replace`; the
-**studio** keeps other records keyed by segment id, and this skill tells it to move them.
+When segments of a text are merged or removed (library-upload, `update --only segments`), their ids are gone. The
+library moves its own alignments. The **studio** keeps other records keyed by segment id, and this skill tells it to
+move them.
 
 ## The maps
 
@@ -28,11 +26,10 @@ given. There are two kinds, told apart by their one key. A **segment id map**, o
              {"old_segment_id": "7IQ11o…", "new_segment_id": "deleted"}]}
 ```
 
-(`library.py text replace --map` writes them as `4-SYSTEM/reports/<env>/segment-id-maps/<note>.json`;
-the `<note>.detail.json` beside each is for people and is never sent.)
+(`library.py <kind> update` writes them as `4-SYSTEM/reports/<env>/segment-id-maps/<note>.json`. They only have the ids
+that are gone, because the other segments keep theirs.)
 
-An **edition id map** (`library.py transliteration push` writes them as
-`4-SYSTEM/reports/<env>/edition-id-maps/<note>.json`):
+An **edition id map**, for editions that were created again:
 
 ```json
 {"text": [{"old_edition_id": "GItR0D…", "new_edition_id": "a1B2c3…"}]}
@@ -40,10 +37,6 @@ An **edition id map** (`library.py transliteration push` writes them as
 
 The key is `text`, but the ids are **edition** ids: that is the studio's own format. It always needs the
 real new id; `"deleted"` is for segments only.
-
-A text edited in place (`update --only content`) keeps its segment ids, so `library.py` writes no map for
-it. If whole segments were deleted that way, the map lists only those, each as `"deleted"`; their ids must
-be read from the library **before** the edit.
 
 Use the maps of the
 **environment the studio reads** — prod's — unless the person says otherwise.
@@ -81,8 +74,7 @@ python 4-SYSTEM/Skills/segment-id-remap/scripts/id_remap.py <map files or folder
 ## Rules
 
 - Do one map first; only when its response looks right, send the rest.
-- Send only maps whose re-segmentation is finished (the new ids are live); after a phonetics edition was
-  created again, send its segment id map **and** its edition id map. Sending a map
+- Send only maps whose update is finished (the new ids are live). Sending a map
   twice is harmless (the old ids are gone, so nothing matches again), but do not resend
   without a reason.
 - Keep the `--log` file of every run; report its path.
