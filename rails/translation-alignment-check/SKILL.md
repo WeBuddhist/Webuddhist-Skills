@@ -6,8 +6,7 @@ description: >
   same segment types, same heading ids and levels, the same table-of-contents tree,
   a transclusion pointing at the same id above every block, and no numeral or
   heading text leaking into content. With --payloads it also checks that the
-  parser's edition / toc / alignment JSON say the same thing; with --live, that the
-  published root edition still matches the root file.
+  parser's edition / toc / alignment JSON say the same thing.
 
   Trigger this skill whenever the user wants to know whether a translation still
   lines up with its source: "check the alignment", "is the translation still in
@@ -44,7 +43,7 @@ The check exists because block-ID alignment is **identity, not similarity**: blo
 
 With `--payloads`, for each file's `<stem>.edition.json` / `.toc.json` / `.alignment.json` under the parser's output directory: references equal the file's own, content equals the file's parse and carries no `#` and no heading title, spans are contiguous and cover the whole content, the table of contents has one root section whose subsections are contiguous and carry the file's heading titles in the file's language, and the alignment is identity over every segment.
 
-With `--live`, the root file is compared against what is already published (GET only): the live root edition's segment references and its TOC subsection count.
+Whether the published root still matches the root file is the other half of the question, and `library-upload` answers it: `library.py text status --env <env> <root file>`.
 
 ---
 
@@ -55,9 +54,6 @@ With `--live`, the root file is compared against what is already published (GET 
 | Root file | `--root <path>` — the root text every translation is checked against | yes |
 | Translation files | Positional paths. Default: every block-aligned translation under `$TRANSFORMATIONS/Translations/` whose stem derives from the root's | no |
 | `--payloads` | Also check the parser outputs. Run `library-upload`'s `translation status` first: it builds them | no |
-| `--live` | Compare against the published edition. Needs the API credentials in the environment | no |
-
-**Credentials.** The `--live` mode reads its key from the environment. Keep it in a git-ignored `$SYSTEM/scripts/.env` and source that file before running; never pass a key on the command line, and never commit one.
 
 ## Output
 
@@ -68,7 +64,7 @@ A report on stdout only. **Nothing is written or modified** — not the files, n
 ## Rules
 
 1. **Report-only.** The script writes nothing. If it did, a failing check could hide itself.
-2. **The root is the reference.** The published edition is checked against the root file, never the other way round.
+2. **The root is the reference.** Translations are checked against the root file, never the other way round.
 3. **A translation that fails is not uploaded** until it passes.
 4. **Fix a failure at its source** — re-render the translation, or correct the root — never by hand-editing a payload. A payload is generated; editing it fixes the symptom for exactly one run and leaves the cause in place.
 
@@ -83,9 +79,8 @@ python3 $SKILL/scripts/check_translation_alignment.py --root <root file>
 # 2. After the dry-run upload has written the payloads.
 python3 $SKILL/scripts/check_translation_alignment.py --root <root file> --payloads
 
-# 3. Before executing a real upload, with credentials loaded.
-set -a; source $SYSTEM/scripts/.env; set +a
-python3 $SKILL/scripts/check_translation_alignment.py --root <root file> --payloads --live
+# 3. Before a real upload: the published root has to be `ok`.
+python3 $SKILLS/library-upload/scripts/library.py text status --env <env> <root file>
 ```
 
 Read every failure line back to the user **with the ids it names** — the ids are the whole value of the report; a summary that says "3 failures" and drops them wastes the run.
@@ -96,5 +91,5 @@ Read every failure line back to the user **with the ids it names** — the ids a
 
 - [ ] Ran on every translation that is about to be uploaded, with `--payloads`
 - [ ] Either the run reported success, or every failure was reported with its ids and fixed at the source
-- [ ] `--live` run once before any execute
+- [ ] The published root is `ok` on the environment of the upload
 - [ ] Nothing was written by this skill

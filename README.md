@@ -10,6 +10,7 @@ rails/      text processing — intake, structure, terminology, translation, cla
 library/    getting an annotated text into the WeBuddhist library backend
 deprecated/ retired skills, kept for reference — never installed
 tools/      build-catalog.py — regenerates CATALOG.md and PROVENANCE.md
+tests/      tests of the scripts that use the library API
 */          org & engineering skills — GitHub workflow, API, docs, design
 ```
 

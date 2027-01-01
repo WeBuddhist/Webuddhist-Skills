@@ -287,7 +287,7 @@ The script does not do these; they are part of formatting a new text by hand or 
 
 8. **Report to the person**: counts by kind, stanza-size histogram, the segments you changed in review and why (one line each), anything you were unsure of (especially chanted-or-rubric decisions), the verify result, and the list of files from step 1b that transclude the source.
 
-9. **Promotion (only on explicit confirmation).** Replacing `$SOURCES/...` with the segmented file changes its block IDs. Ask the person first, naming the file. After they approve: copy the file over the source, then hand the ID map to whoever re-aligns the dependent translations (`translation-alignment-check`), and — if the text is published on the library — to `segment-mapping` / `segment-id-remap`. The translation and transliteration laid out in step 6 are promoted together with the text; other files are not re-aligned inside this skill.
+9. **Promotion (only on explicit confirmation).** Replacing `$SOURCES/...` with the segmented file changes its block IDs. Ask the person first, naming the file. After they approve: copy the file over the source, then hand the ID map to whoever re-aligns the dependent translations (`translation-alignment-check`), and, if the text is published on the library, update it there with `library-upload`, which keeps the ids of the segments that stay. The translation and transliteration laid out in step 6 are promoted together with the text; other files are not re-aligned inside this skill.
 
 ---
 

@@ -106,50 +106,35 @@ the implementation, with `--dry-run` as the default posture.
 
 ---
 
-## Before regenerating a TOC against an uploaded edition
+## Regenerating a TOC against an uploaded edition
 
-A regenerated TOC is only valid if its spans refer to the content the backend
+A regenerated TOC is only valid if its spans refer to the content the library
 actually holds. **Parse the source and compare its `content` to the live
 edition byte for byte first.**
 
 If the markdown has drifted since upload, the TOC built from it carries spans
 measured against a *different* string, and will silently point at the wrong
-text. Drift is not hypothetical: of the ten BCA editions checked on
-2026-09-20, three had drifted (−5, −22 and −627 characters). Reconcile those
-— re-upload the content, or recover the source that was uploaded — before
-touching their TOC.
+text. Reconcile the content before touching the TOC.
 
-`bodhisattvacharyavatara-rails/4-SYSTEM/scripts/title-segment-removal/preflight_toc.py`
-does this check.
+In a rails vault, `library-upload` does both: `library.py <kind> status` shows
+the drift, and `update --only segments,toc` changes the segments and then the
+TOC.
 
 ---
 
 ## Removing title segments from an already-uploaded edition
 
-No re-upload needed. `PATCH /v2/editions/{id}/content` with
-`{"type": "delete", "start": S, "end": E}` over the title segment's span
-removes the text, DETACH-deletes the segment, and shifts every later span.
+No re-upload needed. Once the parser leaves the headings out,
+`library-upload`'s `update --only segments` removes the title segments of an
+edition. All other segments keep their ids, alignments and tags.
 
-**Go bottom-up — descending by span start.** The backend's
-`_adjust_span_for_delete` leaves a span strictly before the deleted range
-untouched, so every op can use coordinates from a single snapshot with
-nothing recomputed. Descending order also submits the largest offset first,
-so a stale `content_length` fails the validator cleanly on call 1 instead of
-corrupting an edition halfway through.
+Without it, send `PATCH /v2/editions/{id}/content` with
+`{"type": "delete", "start": S, "end": E}` for each title segment. The library
+moves everything after the deleted text, and removes the annotations and TOC
+sections whose whole text is deleted.
 
-**A content PATCH is not idempotent.** A delete whose response was lost has
-still been applied; re-sending it eats the *next* `E - S` characters. Never
-retry a write. Re-read the target segment before each call instead — that
-also makes the run resumable.
-
-**Check the TOC sections.** `TableOfContentsSection` spans go through the
-same adjust function and sit in the same `DETACH DELETE` label list as
-segments, so a title span that fully covered a TOC section would destroy it.
-Simulate first. Note that the branch *order* in `_adjust_span_for_delete`
-matters: a zero-length span sitting exactly on a delete boundary is caught by
-an earlier branch and survives, even though the "fully encompassed" test
-would also match it. Paraphrasing that function gives wrong answers; vendor
-it verbatim.
-
-The full toolchain — snapshot, simulate, execute, compare — is
-`bodhisattvacharyavatara-rails/4-SYSTEM/scripts/title-segment-removal/`.
+- **Go from the last title to the first**, so that the positions of the others
+  stay right.
+- **Never repeat a request whose response was lost.** The text can be deleted
+  already, and a second request deletes the next `E - S` characters. Read the
+  segments again instead.

@@ -100,14 +100,35 @@ def _name_source(lint_out, stem, note):
         raw, times = p.read_bytes().decode("utf-8"), p.stat()
         was = json.loads(raw).get("source")
         if was and was != rel(note):
-            line = '"source": ' + json.dumps(was, ensure_ascii=False)
-            p.write_bytes(raw.replace(line, '"source": ' + json.dumps(rel(note), ensure_ascii=False), 1).encode("utf-8"))
+            old, new = (f'"source": {json.dumps(source, ensure_ascii=False)}' for source in (was, rel(note)))
+            p.write_bytes(raw.replace(old, new, 1).encode("utf-8"))
             os.utime(p, ns=(times.st_atime_ns, times.st_mtime_ns))
 
 
+def _filled(fields: dict) -> dict:
+    return {name: value for name, value in fields.items() if value not in (None, "", [], {})}
+
+
+def contributions(listed) -> list[dict]:
+    """The notes say `bdrc_id` and `ai_id` for what the library calls `bdrc` and `id`."""
+    names = {"bdrc_id": "bdrc", "ai_id": "id"}
+    return [{names.get(name, name): value for name, value in _filled(person).items()} for person in listed]
+
+
+def _text(fields, kind):
+    """The details of a text. Its root is left out, because that has another id on each environment, and the category of
+    a translation, because that is the root's."""
+    text = _filled({name: value for name, value in fields.items() if name not in ("translation_of", "commentary_of")})
+    category = text.pop("category_id", None)
+    if category and kind != "translation":
+        text["category_ids"] = [category]
+    if "contributions" in text:
+        text["contributions"] = contributions(text["contributions"])
+    return text
+
+
 def build(path, kind, keep_edits=False, note=None) -> dict:
-    """-> {text, edition, toc (sections), yigchungs, durchens, footnotes, alignment (pairs),
-    transliteration (script, transliteration_of … for file_type transliteration), lint}.
+    """What to send to the library: text, edition, toc, yigchungs, durchens, footnotes, and alignment (pairs).
     `note`: the vault note `path` is a temporary copy of; the lint output names it as its source."""
     path = Path(path).resolve()
     linter, parser = _tools(kind)
@@ -146,16 +167,17 @@ def build(path, kind, keep_edits=False, note=None) -> dict:
         edition = _load(folder, f"{stem}.edition.json")
         if not edition:
             raise BuildError("parse: no edition.json")
+        metadata = _filled(edition["metadata"])
+        metadata.pop("script", None)            # the library has it in `phonetics_for`, such as zh-Hant
+        sections = _load(folder, f"{stem}.toc.json", "sections")
         return {
-            "text": _load(folder, f"{stem}.text.json", default={}),
-            "edition": edition,
-            "toc": _load(folder, f"{stem}.toc.json", "sections", []),
+            "text": _text(_load(folder, f"{stem}.text.json", default={}), kind),
+            "edition": {**edition, "metadata": metadata},
+            "toc": [{"sections": sections}] if sections else [],
             "yigchungs": _load(folder, f"{stem}.yigchungs.json", "yigchungs", []),
             "durchens": _load(folder, f"{stem}.durchens.json", "durchens", []),
             "footnotes": _load(folder, f"{stem}.footnotes.json", "footnotes", []),
-            "alignment": _load(folder, f"{stem}.alignment.json", "alignments", None),
-            "transliteration": _load(folder, f"{stem}.transliteration.json", default=None),
-            "lint": json.loads(ok.read_text(encoding="utf-8")),
+            "alignment": _load(folder, f"{stem}.alignment.json", "alignments", []),
         }
     finally:
         if not keep_edits and path.read_bytes() != snapshot:

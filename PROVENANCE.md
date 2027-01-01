@@ -13,7 +13,7 @@ segmentation + TOC workflows replaced.)
 ---
 
 
-**91 canonical skills, consolidated from 221 source files across 16 repos.**
+**90 canonical skills, consolidated from 222 source files across 16 repos.**
 
 ### `library/annotate-root-text`
 
@@ -346,12 +346,13 @@ segmentation + TOC workflows replaced.)
 
 ### `rails/library-upload`
 
-*profile: `rails-vault`* — absorbs 5 source file(s):
+*profile: `rails-vault`* — absorbs 6 source file(s):
 
 - `rails/root-text-upload/SKILL.md`
 - `rails/translation-upload/SKILL.md`
 - `rails/commentary-upload/SKILL.md`
 - `rails/yigchung-upload/SKILL.md`
+- `rails/segment-mapping/SKILL.md`
 - `Liturgy-rails/4-SYSTEM/Skills/Library-Upload/SKILL.md`
 
 ### `rails/local-wiki-article`
@@ -518,11 +519,6 @@ segmentation + TOC workflows replaced.)
 
 
 ### `rails/segment-id-remap`
-
-*profile: `?`* — absorbs 0 source file(s):
-
-
-### `rails/segment-mapping`
 
 *profile: `?`* — absorbs 0 source file(s):
 

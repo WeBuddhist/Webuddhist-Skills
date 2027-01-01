@@ -10,11 +10,10 @@ If you import `gloss` or `ucca_generator` from another cwd, set `PYTHONPATH` to 
 
 `run_glossary_to_obsidian.py` uses **`scripts/model.py`**, which does `from model import get_model_router` — that is the **repository** router, not a duplicate copy under the skill. The large `model.py` at `skill/glossary_extraction/model.py` is separate; the main CLI path does not load it.
 
-## HTTP errors from Pecha
+## HTTP errors from the library
 
-- Check VPN or network access to `base_url` and `production_url` in `pecha_api.py`.
-- Confirm `edition_id` exists and segmentations return the indices you pass.
-- Production `segment-related` may differ from staging; 4xx often means bad span or edition.
+- `401`: the key in `PROD_API_KEY`, `DEV_API_KEY` or `TESTING_API_KEY` isn't one of the environment in `--env`.
+- `404`: the edition isn't in this environment, or has no segments.
 
 ## Empty or malformed gloss JSON
 
@@ -28,4 +27,4 @@ If you import `gloss` or `ucca_generator` from another cwd, set `PYTHONPATH` to 
 
 ## `--dry-run` works but full run fails
 
-Dry run only hits segmentations. Full run adds content fetch, `segment-related`, and LLM calls — isolate whether the failure is HTTP (Pecha) or model (keys, quota, model name).
+Dry run only reads the lines of the edition. Full run adds their commentaries and translations, and LLM calls — isolate whether the failure is HTTP (library) or model (keys, quota, model name).
