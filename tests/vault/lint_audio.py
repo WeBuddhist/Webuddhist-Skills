@@ -10,5 +10,9 @@ def collect(paths):
     )
 
 
-def lint(note, **_):
-    return {"errors": [], "cues": [], **copy.deepcopy(note.note["lint"])}
+def norm(text):
+    return "".join(text.split())
+
+
+def lint(note, do_hash, seen_files):
+    return {"errors": [], "cue_sources": [], **copy.deepcopy(note.note["lint"])}

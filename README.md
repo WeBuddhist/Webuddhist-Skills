@@ -129,6 +129,9 @@ python3 tools/build-catalog.py
 
 which regenerates `CATALOG.md` and `PROVENANCE.md` from the skills' frontmatter.
 
+The library API is at `https://library.webuddhist.com/api`, and
+https://library.webuddhist.com/api/llms.txt explains how to use it.
+
 Every skill needs `name:`, `description:`, `profile:` and — if it replaces
 anything — `supersedes:`. A skill with no frontmatter cannot be discovered or
 triggered by Claude at all; `CATALOG.md` flags any that are missing it.

@@ -1,15 +1,16 @@
 """The recitations of a vault on one environment of the library.
 
 A note has an audio, which belongs to a text, with one recording that follows an edition of the text. Its cues tell when
-each part of the edition is heard. The vault's own linter reads the notes and places the cues in the edition. The ledger
-has the ids, and a hash of the file that was sent.
+each part of the edition is heard. The vault's own linter reads the notes. The ledger has the ids, and a hash of the
+file that was sent.
 """
 from __future__ import annotations
 
 import json
+import re
 import sys
 from dataclasses import dataclass, field
-from functools import partial
+from functools import cache, partial
 from pathlib import Path
 
 from . import payloads
@@ -37,11 +38,13 @@ FIX = {
     "recording-details": "update --only recording",
     "blocked": "fix the note",
     "text-not-on-env": "push the root text first",
+    "root-outdated": "update the root text first",
     "twin": "nothing: the other note is the one on the library",
     "extra-recordings": "check by hand",
     "gone": "check by hand",
 }
-STOP = ("blocked", "text-not-on-env", "twin", "gone")
+MARKUP = re.compile(r"\[\^[^\]]+\]|\[Ed:[^\]]*\]|</?\w+>|\*")  # footnotes, editorial notes, tags and emphasis
+STOP = ("blocked", "text-not-on-env", "root-outdated", "twin", "gone")
 
 
 @dataclass
@@ -52,6 +55,7 @@ class Item:
     flags: dict = field(default_factory=dict)
     audio_fields: dict = field(default_factory=dict)  # the details to change
     recording_fields: dict = field(default_factory=dict)
+    cues: list = field(default_factory=list)          # of the note
 
     @property
     def path(self):
@@ -93,21 +97,20 @@ def _name(path) -> tuple[str, str]:
 # ------------------------------------------------------------------ compare
 
 def assess_all(paths, library, artist_op=None) -> list[Item]:
-    items, files = [], {}
+    items, files, segments = [], {}, cache(library.client.segments)
     for path in lint_audio.collect(paths):
         note = audio_note.parse_note(path)
         if not artist_op or any(person.op == artist_op for person in note.contributors):
-            lint = lint_audio.lint(note, live_host=library.env.name, fetch=library.client.get, do_hash=True,
-                                   seen_files=files)
+            lint = lint_audio.lint(note, do_hash=True, seen_files=files)
             lint["audio_input"]["contributions"] = payloads.contributions(lint["audio_input"]["contributions"])
             item = Item(note, lint, library.ledger.get(note.stem, {}))
-            _assess(item, library.client)
+            _assess(item, library.client, segments)
             items.append(item)
     _find_twins(items)
     return items
 
 
-def _assess(item, client):
+def _assess(item, client, segments):
     flags, entry, lint = item.flags, item.entry, item.lint
     if entry.get("note") and _name(entry["note"]) != _name(item.path):
         flags["twin"] = f"{entry['note']} has the same text and artist"
@@ -118,11 +121,15 @@ def _assess(item, client):
     if problems:
         flags["blocked"] = "; ".join(problems)
         return
+    if not entry.get("audio_id") and not client.find(f"/v2/texts/{lint['text_id']}"):
+        flags["text-not-on-env"] = f"text {lint['text_id']}"
+        return
+    missing = _place_cues(item, segments) if lint["cue_sources"] else []
+    if missing:
+        flags["root-outdated"] = f"edition {lint['edition_id']} doesn't have this text at {', '.join(missing)}"
+        return
     if not entry.get("audio_id"):
-        if client.find(f"/v2/texts/{lint['text_id']}"):
-            flags["new"] = ""
-        else:
-            flags["text-not-on-env"] = f"text {lint['text_id']}"
+        flags["new"] = ""
         return
 
     audio = client.find(f"/v2/audios/{entry['audio_id']}")
@@ -146,6 +153,23 @@ def _assess(item, client):
         flags["ok"] = ""
 
 
+def _place_cues(item, segments) -> list[str]:
+    """Find each timed block of the root text in the edition. The ones that the edition doesn't have are returned."""
+    missing, live = [], {segment["reference"]: segment for segment in segments(item.lint["edition_id"])}
+    for cue in item.lint["cue_sources"]:
+        block, segment = item.note.root_blocks.get(cue["ref"]), live.get(cue["ref"])
+        if block and segment and _letters(block["text"]) == _letters("".join(segment["text_lines"])):
+            span = {"start": segment["lines"][0]["start"], "end": segment["lines"][-1]["end"]}
+            item.cues.append({"span": span, "start_ms": cue["start_ms"], "end_ms": cue["end_ms"]})
+        else:
+            missing.append(f"^{cue['ref']}")
+    return missing
+
+
+def _letters(text) -> str:
+    return lint_audio.norm(MARKUP.sub("", text))
+
+
 def _assess_recording(item, client):
     flags, path = item.flags, f"/v2/recordings/{item.entry['recording_id']}"
     live, metadata = client.get(path), item.recording["metadata"]
@@ -158,7 +182,7 @@ def _assess_recording(item, client):
         flags["recording-details"] = ", ".join(item.recording_fields)
     there, wanted = (
         sorted((cue["start_ms"], cue["end_ms"], cue["span"]["start"], cue["span"]["end"]) for cue in cues)
-        for cues in (client.get(f"{path}/cues"), item.lint["cues"])
+        for cues in (client.get(f"{path}/cues"), item.cues)
     )
     if there != wanted:
         state = "cues-pending" if not there else "cues-changed" if wanted else "cues-extra"
@@ -196,7 +220,7 @@ def push(item, library, only) -> list[Step]:
         if "extra-recordings" in flags:
             raise Impossible(f"{flags['extra-recordings']}: check by hand whether it is this one")
         steps.append(_recording_step(item, library))
-    if "cues" in only and item.lint["cues"] and (creates_recording or {"cues-pending", "cues-changed"} & flags.keys()):
+    if "cues" in only and item.cues and (creates_recording or {"cues-pending", "cues-changed"} & flags.keys()):
         if {"file-changed", "recording-edition"} & flags.keys():
             raise Impossible("the recording has to be replaced, which also sends the cues")
         steps.append(_cues_step(item, library))
@@ -219,7 +243,7 @@ def replace(item, library, _) -> list[Step]:
         return []
     path = f"/v2/recordings/{item.entry['recording_id']}"
     steps = [_recording_step(item, library), Step(f"DELETE {path}", partial(_call, library, "DELETE", path))]
-    return [*steps, _cues_step(item, library)] if item.lint["cues"] else steps
+    return [*steps, _cues_step(item, library)] if item.cues else steps
 
 
 def delete(item, library, only) -> list[Step]:
@@ -258,11 +282,11 @@ def _post_recording(item, library):
 
 
 def _cues_step(item, library):
-    return Step(f"PUT the cues of the recording  ({len(item.lint['cues'])})", partial(_put_cues, item, library))
+    return Step(f"PUT the cues of the recording  ({len(item.cues)})", partial(_put_cues, item, library))
 
 
 def _put_cues(item, library):
-    library.client.call("PUT", f"/v2/recordings/{item.entry['recording_id']}/cues", item.lint["cues"])
+    library.client.call("PUT", f"/v2/recordings/{item.entry['recording_id']}/cues", item.cues)
 
 
 def _delete(item, library, part, path):

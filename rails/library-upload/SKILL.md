@@ -154,7 +154,7 @@ An entry of `audio.json` has the `audio_id` and `recording_id`, and the `file` t
 |-------|------------|
 | `blocked` | The linter or parser refused the note. Fix the note, never the check |
 | `root-not-on-env`, `text-not-on-env` | Push the root text to this environment first |
-| `root-outdated`, `alignment-blocked` | The root has other blocks on the library than in its note, or the note names blocks that the root doesn't have. Update the root text first, or fix the transclusions |
+| `root-outdated`, `alignment-blocked` | The root has other blocks on the library than in its note, or the note names blocks that the root doesn't have. Update the root text first, or fix the transclusions. For audio: the text of a timed block is another one on the library than in the root's note |
 | `details-changed` | `update` adds tags and sets the category, but never removes a tag |
 | `tags-extra` | The note doesn't list a tag that the text has. Somebody can have added it on purpose: ask whether to add it to the note, or to remove it with `delete --only tags`. All translations of a text share its tags |
 | `…-extra` | The library has annotations or cues that the note doesn't have. Ask before you delete them |

@@ -9,9 +9,19 @@ from support import VAULT, FakeLibrary, run
 import library
 from webuddhist import audio, envs
 
+ROOT = {
+    "1-0": "Joy",
+    "1-1": "May all beings\nbe happy.",
+    "1-2": "May they be\u00a0well.",
+    "1-3": "May they be at ease.",
+}
+TIMED = [
+    {"ref": "1-1", "start_ms": 0, "end_ms": 900, "line": 1},
+    {"ref": "1-2", "start_ms": 900, "end_ms": 1500, "line": 2},
+]
 CUES = [
-    {"start_ms": 0, "end_ms": 900, "span": {"start": 0, "end": 9}},
-    {"start_ms": 900, "end_ms": 1500, "span": {"start": 9, "end": 20}},
+    {"start_ms": 0, "end_ms": 900, "span": {"start": 3, "end": 26}},
+    {"start_ms": 900, "end_ms": 1500, "span": {"start": 26, "end": 43}},
 ]
 
 
@@ -24,11 +34,13 @@ class AudioTest(unittest.TestCase):
         self.addCleanup(self.clean)
         self.client = FakeLibrary.of(envs.get("away"))
         self.text_id = self.client.create_text({"title": {"en": "Joy"}, "language": "en"})["id"]
+        self.edition_id = self.create_edition(ROOT)
         self.file = VAULT / "recitation.mp3"
         self.file.write_bytes(b"sound")
         self.path = VAULT / "1-SOURCES/Audio/Joy/audio/recitation.md"
         self.lint = {
             "text_id": self.text_id,
+            "edition_id": self.edition_id,
             "audio_input": {
                 "title": {"en": "Joy"},
                 "contributions": [
@@ -41,12 +53,23 @@ class AudioTest(unittest.TestCase):
                     "sha256": "one",
                     "size_bytes": 5,
                     "content_type": "audio/mpeg",
-                    "metadata": {"edition_id": "e1", "version": "slow"},
+                    "metadata": {"edition_id": self.edition_id, "version": "slow"},
                 }
             ],
-            "cues": CUES,
+            "cue_sources": TIMED,
         }
         self.write()
+
+    def create_edition(self, blocks):
+        content, segments = "", []
+        for reference, text in blocks.items():
+            lines = []
+            for line in text.split("\n"):
+                lines.append({"start": len(content), "end": len(content) + len(line)})
+                content += line
+            segments.append({"reference": reference, "type": "verse", "lines": lines})
+        body = {"metadata": {"type": "critical"}, "content": content, "segmentation": {"segments": segments}}
+        return self.client.create_edition(self.text_id, body)["id"]
 
     def clean(self):
         for path in [*(VAULT / "1-SOURCES").rglob("*.md"), *(VAULT / "4-SYSTEM/ledgers").rglob("*.json"), self.file]:
@@ -55,7 +78,7 @@ class AudioTest(unittest.TestCase):
     def write(self, path=None, **note):
         path = path or self.path
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"key": "joy-somebody", "artist": "p1", "lint": self.lint, **note}))
+        path.write_text(json.dumps({"key": "joy-somebody", "artist": "p1", "root": ROOT, "lint": self.lint, **note}))
 
     def run_audio(self, command, *arguments, code=0):
         output, returned = run(library.main, "audio", command, self.path.parents[2], *arguments, "--env", "away")
@@ -81,7 +104,8 @@ class AudioTest(unittest.TestCase):
         self.push()
         self.assertEqual(self.flags(), {"ok": ""})
         [recording] = self.client.recordings.values()
-        self.assertEqual((recording["edition_id"], recording["version"], recording["cues"]), ("e1", "slow", CUES))
+        self.assertEqual((recording["edition_id"], recording["version"]), (self.edition_id, "slow"))
+        self.assertEqual(recording["cues"], CUES)
         [live] = self.client.audios.values()
         self.assertEqual(live["contributions"], [{"type": "person", "role": "reciter", "bdrc": "P1"}])
         self.assertEqual(
@@ -111,7 +135,7 @@ class AudioTest(unittest.TestCase):
     def test_a_recording_whose_answer_was_lost(self):
         self.client.fail_at = "/recordings"
         self.run_audio("push", "--yes", code=1)
-        self.client.create_recording(self.entry["audio_id"], {"metadata": {"edition_id": "e1"}, "file": "a"})
+        self.client.create_recording(self.entry["audio_id"], {"metadata": {"edition_id": self.edition_id}, "file": "a"})
         self.assertEqual(self.flags().keys(), {"partial", "extra-recordings"})
         self.assertIn("check by hand", self.run_audio("push", "--yes"))
         self.assertEqual(len(self.client.recordings), 1)
@@ -133,21 +157,79 @@ class AudioTest(unittest.TestCase):
 
     def test_cues(self):
         self.push()
-        self.lint["cues"] = CUES[:1]
+        self.lint["cue_sources"] = TIMED[:1]
         self.write()
         self.assertEqual(self.flags().keys(), {"cues-changed"})
         self.run_audio("push", "--only", "cues", "--yes")
         self.assertEqual(self.flags(), {"ok": ""})
-        self.lint["cues"] = []
+        self.lint["cue_sources"] = []
         self.write()
         self.assertEqual(self.flags().keys(), {"cues-extra"})
         self.run_audio("delete", "--only", "cues", "--yes")
         self.assertEqual(self.flags(), {"ok": ""})
 
+    def test_a_block_that_is_recited_twice(self):
+        self.lint["cue_sources"] = [TIMED[0], {**TIMED[0], "start_ms": 900, "end_ms": 1500}]
+        self.write()
+        self.push()
+        [recording] = self.client.recordings.values()
+        self.assertEqual(recording["cues"], [CUES[0], {**CUES[0], "start_ms": 900, "end_ms": 1500}])
+        self.assertEqual(self.flags(), {"ok": ""})
+
+    def test_the_edition_has_to_have_the_recited_blocks(self):
+        moved = {"1-0": "Joy", "1-1": "A new verse.", "1-2": ROOT["1-1"], "1-3": ROOT["1-2"]}
+        for name, blocks, missing in (
+            ("another text", {**ROOT, "1-2": "May they be healthy."}, "^1-2"),
+            ("no such block", {"1-0": "Joy", "1-1": ROOT["1-1"]}, "^1-2"),
+            ("moved by a new block", moved, "^1-1, ^1-2"),
+            ("no segments", {}, "^1-1, ^1-2"),
+        ):
+            with self.subTest(name):
+                self.lint["edition_id"] = self.create_edition(blocks)
+                self.write()
+                problem = f"edition {self.lint['edition_id']} doesn't have this text at {missing}"
+                self.assertEqual(self.flags(), {"root-outdated": problem})
+                output = self.run_audio("push", "--yes")
+                self.assertIn(problem, output)
+                self.assertEqual(self.client.audios, {})
+        self.assertIn("update the root text first", self.run_audio("status"))
+
+    def test_markup_of_the_note_is_not_in_the_edition(self):
+        marked = {"1-1": "May *all* beings[^1]\nbe happy. [Ed: twice]", "1-2": "<small>May they be well.</small>"}
+        self.write(root={**ROOT, **marked})
+        self.assertEqual(self.flags(), {"new": ""})
+        self.push()
+        [recording] = self.client.recordings.values()
+        self.assertEqual(recording["cues"], CUES)
+
+    def test_a_block_that_the_note_of_the_root_does_not_have(self):
+        self.write(root={"1-1": ROOT["1-1"]})
+        self.assertEqual(self.flags().keys(), {"root-outdated"})
+
+    def test_only_recited_blocks_have_to_be_in_the_edition(self):
+        self.lint["edition_id"] = self.create_edition({**ROOT, "1-3": "Something else."})
+        self.write()
+        self.assertEqual(self.flags(), {"new": ""})
+
+    def test_the_edition_is_read_once_for_all_its_recitations(self):
+        for name in ("second", "third"):
+            self.write(self.path.with_name(f"{name}.md"), key=f"joy-{name}")
+        with mock.patch.object(self.client, "segments", wraps=self.client.segments) as segments:
+            self.flags()
+        segments.assert_called_once_with(self.edition_id)
+
+    def test_without_cues_the_edition_is_not_read(self):
+        self.lint["cue_sources"] = []
+        self.write()
+        with mock.patch.object(self.client, "segments") as segments:
+            self.assertEqual(self.flags(), {"new": ""})
+        segments.assert_not_called()
+
     def test_replace(self):
+        other = self.create_edition({"1-1": ROOT["1-1"], "1-2": ROOT["1-2"]})
         for flag, name, change in (
             ("file-changed", "file", {"sha256": "two"}),
-            ("recording-edition", "edition", {"metadata": {"edition_id": "e2"}}),
+            ("recording-edition", "edition", {"metadata": {"edition_id": other}}),
         ):
             with self.subTest(name):
                 self.push()
@@ -155,7 +237,7 @@ class AudioTest(unittest.TestCase):
                 self.lint["recordings"][0].update(change)
                 self.write()
                 self.assertEqual(self.flags().keys(), {flag})
-                self.lint["cues"] = CUES[:1]
+                self.lint["cue_sources"] = TIMED[:1]
                 self.write()
                 self.assertIn("has to be replaced", self.run_audio("push", "--yes"))
                 self.run_audio("replace", "--yes")
@@ -163,7 +245,7 @@ class AudioTest(unittest.TestCase):
                 [(id, recording)] = self.client.recordings.items()
                 self.assertNotEqual(id, old)
                 self.assertEqual(recording["cues"], CUES[:1])
-                self.lint["cues"] = CUES
+                self.lint["cue_sources"] = TIMED
                 self.write()
 
     def test_replace_without_the_file(self):

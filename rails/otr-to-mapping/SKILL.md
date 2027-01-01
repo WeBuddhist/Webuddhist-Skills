@@ -58,15 +58,15 @@ Start/End in `m:ss.sss`. Untimed rows (title, colophon) stay, empty.
 ## Procedure
 
 1. Dry run — what would change, for every note with an .otr (or one text folder):
-   `python $SYSTEM/scripts/otr_to_mapping.py --live ["$SOURCES/Audio/<text>"]`
-   (`--live` checks every timed block's text in the root's live edition on dev, which is
-   where the cue spans come from; use it unless offline).
-2. Write: `… otr_to_mapping.py --live --write "$SOURCES/Audio/<text>"`. A note already up to
+   `python $SYSTEM/scripts/otr_to_mapping.py ["$SOURCES/Audio/<text>"]`
+   (without `--live`: step 4 compares the blocks with the library).
+2. Write: `… otr_to_mapping.py --write "$SOURCES/Audio/<text>"`. A note already up to
    date prints `up to date`; running twice changes nothing.
 3. Differences between transcript and root text: `… otr_to_mapping.py --detail "$SOURCES/Audio/<text>"`.
 4. Send the cues with `library-upload` (recording already uploaded), after the person's yes:
    `python $SKILLS/library-upload/scripts/library.py audio push --env dev --only cues "$SOURCES/Audio/<text>"`
-   then the same with `--yes`.
+   then the same with `--yes`. `root-outdated` names the timed blocks whose text on the library isn't
+   the one in the note of the root text: update the root text first.
 
 | Line | Meaning |
 |------|---------|
@@ -75,8 +75,6 @@ Start/End in `m:ss.sss`. Untimed rows (title, colophon) stay, empty.
 | `spoken blocks with no timestamp` | usually the colophon or a title, not recited |
 | `text difference(s)` | transcript and root text differ; `--detail` |
 | `W [mapping-short]` | a cue under 1 s: two stamps almost on top of each other — check in oTranscribe |
-| `W [cue-partial]` | the live edition merges/splits that block differently; the cue still gets a span |
-| `E [cue-text]` | the block's text is not in the live edition: not written |
 | `E … matches no block` | a table row the script cannot place; fix the row by hand first |
 
 ## Completion check

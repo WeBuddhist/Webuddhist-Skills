@@ -11,5 +11,9 @@ def set_files_root(path):
 def parse_note(path):
     note = json.loads(path.read_text(encoding="utf-8"))
     return SimpleNamespace(
-        path=path, stem=note["key"], contributors=[SimpleNamespace(op=note.get("artist"))], note=note
+        path=path,
+        stem=note["key"],
+        contributors=[SimpleNamespace(op=note.get("artist"))],
+        root_blocks={reference: {"text": text} for reference, text in note["root"].items()},
+        note=note,
     )
