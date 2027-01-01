@@ -55,7 +55,7 @@ def find_references(path, library) -> tuple[str, list[dict], list[str]]:
 
 def renumber_note(path, old: list[str], new: list[str], yes: bool) -> int:
     """Change the block ids in the note, except those of headings. Returns how many are others."""
-    lines = path.read_text(encoding="utf-8").split("\n")
+    lines = path.read_bytes().decode().split("\n")
     blocks = [
         number for number, line in enumerate(lines) if BLOCK_ID.search(line) and not line.lstrip().startswith("#")
     ]
@@ -65,7 +65,7 @@ def renumber_note(path, old: list[str], new: list[str], yes: bool) -> int:
     if yes:
         for number, reference in zip(blocks, new):
             lines[number] = BLOCK_ID.sub(reference, lines[number])
-        path.write_text("\n".join(lines), encoding="utf-8")
+        path.write_bytes("\n".join(lines).encode())
     return sum(was != reference for was, reference in zip(ids, new))
 
 

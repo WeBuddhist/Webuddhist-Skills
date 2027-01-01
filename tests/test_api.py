@@ -4,6 +4,7 @@ import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from itertools import product
 from pathlib import Path
 from unittest import mock
 
@@ -28,9 +29,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         content = b"" if data is None else json.dumps(data).encode()
         self.send_response(status)
-        for name, value in headers.items():
-            self.send_header(name, value)
-        self.send_header("Content-Length", str(len(content)))
+        for name, value in {"Content-Length": len(content), **headers}.items():
+            self.send_header(name, str(value))
         self.end_headers()
         self.wfile.write(content)
 
@@ -41,6 +41,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 DROPPED = (None, {}, None)
+CUT_OFF = (200, {"Content-Length": 1000}, "done")
 
 
 class ClientTest(unittest.TestCase):
@@ -134,13 +135,13 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(self.sleep.call_count, 2)
 
     def test_reading_survives_a_dropped_connection(self):
-        Handler.answers = [DROPPED, (200, {}, "done")]
+        Handler.answers = [DROPPED, CUT_OFF, (200, {}, "done")]
         self.assertEqual(self.client.get("/v2/texts"), "done")
 
     def test_a_change_is_never_repeated_after_a_dropped_connection(self):
-        for method in ("POST", "PUT", "PATCH", "DELETE"):
-            with self.subTest(method):
-                Handler.answers, Handler.requests = [DROPPED, (200, {}, "done")], []
+        for method, answer in product(("POST", "PUT", "PATCH", "DELETE"), (DROPPED, CUT_OFF)):
+            with self.subTest(method, answer=answer):
+                Handler.answers, Handler.requests = [answer, (200, {}, "done")], []
                 with self.assertRaises(ApiError) as raised:
                     self.client.call(method, "/v2/texts", {})
                 self.assertIsNone(raised.exception.status)

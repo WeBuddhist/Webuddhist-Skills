@@ -272,7 +272,7 @@ def _find_text(item, library) -> bool:
             return False
         language = details["language"]
         title = details["title"][language]
-        found = client.get("/v2/texts", title=title, language=language)["items"]
+        found = client.get("/v2/texts", title=title, language=language, limit=100)["items"]
         text = next((text for text in found if text["title"].get(language) == title), None)
         if not text:
             flags["new"] = ""
@@ -445,24 +445,24 @@ def push(item, library, only) -> list[Step]:
 def update(item, library, only) -> list[Step]:
     """Change what differs."""
     flags, steps = item.flags, []
+    changes_segments = "segments" in only and "segments-differ" in flags
+    if "segments-differ" in flags and not changes_segments and only & {*ANNOTATIONS, "alignment"}:
+        raise Impossible("update its segments first")
     if "details" in only and "details-changed" in flags:
         path = f"/v2/editions/{item.edition_id}" if item.kind == "transliteration" else f"/v2/texts/{item.text_id}"
         if item.fields:
             steps.append(Step(f"PATCH {path}  ({', '.join(item.fields)})",
                               partial(_call, library, "PATCH", path, item.fields)))
         steps += [Step(f"PUT {path}/{link}", partial(_call, library, "PUT", f"{path}/{link}")) for link in item.links]
-    changes_segments = "segments" in only and "segments-differ" in flags
     if changes_segments:
-        removed = [id for id, new in item.changes.gone.items() if not new]
         steps.append(Step(f"change the segments of edition {item.edition_id}  ({item.changes})",
-                          partial(_update_segments, item, library), item.changes.details(), removes=bool(removed)))
+                          partial(_update_segments, item, library), item.changes.details(),
+                          removes=None in item.changes.gone.values()))
     for kind in ANNOTATIONS:
         if kind in only and (f"{kind}-differs" in flags or changes_segments and item.payload[kind]):
             steps.append(_sync_step(item, library, kind, item.payload[kind]))
-    aligns = {"alignment-differs", "alignment-reversed"} & flags.keys() or changes_segments and item.pairs
-    if "alignment" in only and aligns:
-        if "segments-differ" in flags and not changes_segments:
-            raise Impossible("update its segments first")
+    if "alignment" in only and ({"alignment-differs", "alignment-reversed"} & flags.keys()
+                                or changes_segments and item.pairs):
         steps.append(_alignment_step(item, library))
     if "ids" in only and item.stale_ids:
         steps.append(Step(f"write the ids in the frontmatter  ({flags['ids-stale']})",

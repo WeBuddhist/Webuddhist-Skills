@@ -30,14 +30,6 @@ import json
 import os
 from pathlib import Path
 
-DEFAULT_FOLDERS = {
-    "text": "1-SOURCES/Text",
-    "translation": "1-SOURCES/Translations",
-    "commentary": "1-SOURCES/Commentaries",
-    "audio": "1-SOURCES/Audio",
-    "transliteration": "1-SOURCES/Transliteration",
-}
-
 
 def _find_vault() -> Path:
     if os.environ.get("VAULT_ROOT"):
@@ -53,20 +45,23 @@ def _find_vault() -> Path:
 VAULT = _find_vault()
 CONFIG_FILE = VAULT / "4-SYSTEM" / "library-upload.json"
 CONFIG = json.loads(CONFIG_FILE.read_text(encoding="utf-8")) if CONFIG_FILE.is_file() else {}
-_FOLDERS = {k: [VAULT / x for x in ([v] if isinstance(v, str) else v)]
-            for k, v in {**DEFAULT_FOLDERS, **CONFIG.get("folders", {})}.items()}
-FOLDERS = {k: v[0] for k, v in _FOLDERS.items()}        # the main folder of each kind
-
-
-def folders(kind) -> list:
-    """Every folder that holds notes of a kind (library-upload.json `folders`: one path, or a list)."""
-    return _FOLDERS[kind]
-
-
+FOLDERS = {
+    "text": "1-SOURCES/Text",
+    "translation": "1-SOURCES/Translations",
+    "commentary": "1-SOURCES/Commentaries",
+    "transliteration": "1-SOURCES/Transliteration",
+    **CONFIG.get("folders", {}),
+}
 FRONTMATTER_ENV = CONFIG.get("frontmatter_env", "prod")
 LEDGERS = VAULT / "4-SYSTEM" / "ledgers"
 TOOLS = VAULT / CONFIG.get("tools", "4-SYSTEM/scripts")
 REPORTS = VAULT / "4-SYSTEM" / "reports"
+
+
+def folders(kind) -> list[Path]:
+    """The folders with the notes of a kind. The settings have one path for it, or a list."""
+    paths = FOLDERS[kind]
+    return [VAULT / path for path in ([paths] if isinstance(paths, str) else paths)]
 
 
 def rel(path) -> str:

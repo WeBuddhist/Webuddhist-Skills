@@ -18,7 +18,6 @@ from .vault import LEDGERS
 
 class Ledger:
     def __init__(self, env: str, kind: str):
-        self.env, self.kind = env, kind
         self.path = LEDGERS / env / f"{kind}.json"
         self.data = json.loads(self.path.read_text(encoding="utf-8")) if self.path.is_file() else {}
 

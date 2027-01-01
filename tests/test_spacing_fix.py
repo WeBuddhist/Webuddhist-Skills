@@ -367,6 +367,21 @@ The friend in whom I take refuge. ^3
         self.assertNotIn("OPEN", self.run_command("verify", self.map))
         self.assertEqual([i["status"] for i in self.issues], ["fixed"] * 6)
 
+    def test_the_rest_of_the_note_stays(self):
+        self.scan()
+        self.run_command("decide", self.map, "--approve", "all")
+        before = self.note.read_bytes().replace(b"\n---\n", b"\n--- \n").replace(b"\n", b"\r\n")
+        self.note.write_bytes(before)
+        self.assertIn("5 fixed, 1 need a hand", self.run_command("note", self.map, "--write"))
+        for old, new in (
+            (b"ofthe", b"of the"),
+            (b"friend,golden", b"friend, golden"),
+            (b"shines  over", b"shines over"),
+            (b"whomI", b"whom I"),
+        ):
+            before = before.replace(old, new)
+        self.assertEqual(self.note.read_bytes(), before)
+
     def test_a_copy_without_block_ids(self):
         self.scan()
         self.run_command("decide", self.map, "--approve", "high")

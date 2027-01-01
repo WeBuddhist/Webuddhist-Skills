@@ -158,7 +158,7 @@ An entry of `audio.json` has the `audio_id` and `recording_id`, and the `file` t
 | `details-changed` | `update` adds tags and sets the category, but never removes a tag |
 | `tags-extra` | The note doesn't list a tag that the text has. Somebody can have added it on purpose: ask whether to add it to the note, or to remove it with `delete --only tags`. All translations of a text share its tags |
 | `…-extra` | The library has annotations or cues that the note doesn't have. Ask before you delete them |
-| `title-taken` | Another text has this title, or this text was uploaded and its ids were lost. Look it up, and write its ids in the note if it is the same text |
+| `title-taken` | Another text has this title, or this text was uploaded and its ids were lost. Look it up. If it is the same text, write its `text_id` and `edition_id` in the note for `frontmatter_env`, and in the ledger for any other environment |
 | `twin` | The root already has a transliteration for the same readers from the same source: look it up in the same way. For audio, another note has the same text and artist, and only that one is sent |
 | `link-differs` | The text has another root on the library. That can't be changed: ask a developer |
 | `ids-differ` | The frontmatter and the ledger name different texts or editions, and both exist. Find out which one is right |
@@ -177,8 +177,8 @@ An entry of `audio.json` has the `audio_id` and `recording_id`, and the `file` t
 5. **The root text comes first**, then its translations, commentaries and transliterations.
 6. **A transliteration has the license of its root text.** Tell the person before you send phonetics that aren't public.
 7. **Only `--yes` changes a note**, when the linter fills in its frontmatter or an id is written.
-8. **Never work around the tool:** don't edit ledgers or ids by hand, and don't call the API another way for something
-   that the tool does.
+8. **Never work around the tool:** don't edit ledgers or ids by hand, except to write lost ids again, and don't call the
+   API another way for something that the tool does.
 
 ## Procedure
 

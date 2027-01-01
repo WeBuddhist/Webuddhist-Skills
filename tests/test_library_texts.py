@@ -223,6 +223,12 @@ class PushTest(NotesTest):
         self.assertIn("title-taken", self.run_ok("text", "push", "--yes"))
         self.assertEqual(self.client().changes, [])
 
+    def test_a_title_among_many_similar_ones(self):
+        for n in range(30):
+            self.client().create_text({"title": {"en": f"Root {n}"}, "language": "en"})
+        text = self.client().create_text({"title": {"en": "Root"}, "language": "en"})
+        self.assertEqual(self.flags("text"), {"edition-missing": f"text {text['id']} has no edition"})
+
     def test_lost_ids_of_a_transliteration(self):
         self.push_all()
         ids = self.ids("transliteration")
@@ -368,6 +374,14 @@ class UpdateTest(NotesTest):
         self.assertEqual(
             [a["span"] for a in self.client().get_annotations(edition_id, "yigchungs")], [{"start": 97, "end": 116}]
         )
+
+    def test_annotations_wait_for_the_segments(self):
+        self.edit(self.root, ("# Second", "# Another"), ("May all", "May new"))
+        output = self.run_ok("text", "update", "--only", "toc", "--yes")
+        self.assertIn("update its segments first", output)
+        self.assertEqual(self.client().changes, [])
+        self.run_ok("text", "update", "--only", "segments,toc", "--yes")
+        self.check_ok("text")
 
     def test_annotations(self):
         self.edit(self.root, ("# First", "# Beginning"), ("<small>Recite three times.</small>", "Recite three times."))

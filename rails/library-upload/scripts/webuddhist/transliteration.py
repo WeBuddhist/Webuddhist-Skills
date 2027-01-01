@@ -39,8 +39,8 @@ def build(path: Path, root: Path, keep_edits=False) -> dict:
 
 def _build_phonetics(path, note, root):
     """The vault's linter and parser read a root text, so they get a copy of the note that looks like one."""
-    raw = path.read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
-    body = raw[raw.index("\n---", 3) + 4:]
+    lines = path.read_text(encoding="utf-8").split("\n")
+    body = "\n".join(lines[frontmatter.closing_line(lines) + 1:])
     for left_out in (EDITORIAL_BLOCK, TRANSCLUSION):
         body = left_out.sub("", body)
     body = payloads.EMPHASIS.sub(r"\1", body)

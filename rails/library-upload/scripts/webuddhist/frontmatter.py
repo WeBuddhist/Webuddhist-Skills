@@ -8,31 +8,36 @@ import yaml
 ID_KEYS = ("text_id", "edition_id", "toc_id", "aligned_to_edition_id")
 
 
+def closing_line(lines) -> int:
+    """The index of the line that closes the frontmatter, or 0 when a note has none."""
+    if not lines[0].lstrip("\ufeff").startswith("---"):
+        return 0
+    return next((n for n, line in enumerate(lines) if n and line.startswith("---")), 0)
+
+
 def read(path) -> dict:
-    raw = Path(path).read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
-    if not raw.startswith("---\n"):
-        raise ValueError("no YAML frontmatter")
-    end = raw.find("\n---", 3)
-    if end < 0:
-        raise ValueError("frontmatter not closed by ---")
-    fm = yaml.safe_load(raw[4:end]) or {}
-    if not isinstance(fm, dict):
+    lines = Path(path).read_bytes().decode().split("\n")
+    end = closing_line(lines)
+    if not end:
+        raise ValueError("no YAML frontmatter between two lines with ---")
+    fields = yaml.safe_load("\n".join(lines[1:end])) or {}
+    if not isinstance(fields, dict):
         raise ValueError("frontmatter is not a mapping")
-    return fm
+    return fields
 
 
 def ids(path) -> dict:
-    fm = read(path)
-    return {k: str(fm[k]).strip() for k in ID_KEYS if fm.get(k) not in (None, "")}
+    fields = read(path)
+    return {key: str(fields[key]).strip() for key in ID_KEYS if fields.get(key) not in (None, "")}
 
 
 def write_ids(path, gone=(), **values) -> list:
     """Write these ids. A key that has another id keeps it, unless the library doesn't have that one anymore (`gone`).
     Returns the keys that keep another id."""
-    raw = Path(path).read_bytes().decode("utf-8-sig")
-    newline = "\r\n" if "\r\n" in raw else "\n"
-    lines = raw.replace("\r\n", "\n").split("\n")
-    end = lines.index("---", 1)
+    raw = Path(path).read_bytes().decode()
+    lines = raw.split("\n")
+    end = closing_line(lines)
+    line_end = "\r" if lines[0].endswith("\r") else ""
     current, kept = ids(path), []
     for key, value in values.items():
         if current.get(key) not in (None, value, *gone):
@@ -40,11 +45,11 @@ def write_ids(path, gone=(), **values) -> list:
         elif current.get(key) != value:
             line = next((n for n in range(1, end) if lines[n].startswith(f"{key}:")), None)
             if line is None:
-                lines.insert(end, f"{key}: {value}")
+                line = end
+                lines.insert(end, "")
                 end += 1
-            else:
-                lines[line] = f"{key}: {value}"
-    written = newline.join(lines).encode("utf-8")
-    if written != raw.encode("utf-8"):
-        Path(path).write_bytes(written)
+            lines[line] = f"{key}: {value}{line_end}"
+    written = "\n".join(lines)
+    if written != raw:
+        Path(path).write_bytes(written.encode())
     return kept

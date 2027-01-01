@@ -41,6 +41,15 @@ class RenumberTest(NotesTest):
         self.check_ok("translation")
         self.assertEqual(self.renumber("--yes"), "Joy: 0 segments on the library, and 0 block ids in the note\n")
 
+    def test_line_endings_stay(self):
+        before = self.translation.read_bytes().replace(b"\n", b"\r\n")
+        self.translation.write_bytes(before)
+        self.assertIn("4 block ids in the note", self.renumber("--yes"))
+        after = self.translation.read_bytes()
+        for own, reference in REFERENCES.items():
+            before = before.replace(f" ^{own}\r\n".encode(), f" ^{reference}\r\n".encode())
+        self.assertEqual(after, before)
+
     def test_a_second_environment(self):
         self.push_all("home")
         self.renumber("--yes")

@@ -30,7 +30,7 @@ from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SKILL_DIR.parent / "library-upload" / "scripts"))
-from webuddhist import envs, text  # noqa: E402
+from webuddhist import envs, frontmatter, text  # noqa: E402
 from webuddhist.api import ApiError, Client  # noqa: E402
 from webuddhist.vault import VAULT, rel  # noqa: E402
 
@@ -303,6 +303,10 @@ def save_map(path, m, action, **details):
     write_report(path, m)
 
 
+def new_id(issues):
+    return f"S{1 + max((int(i['id'][1:]) for i in issues), default=0):03d}"
+
+
 def issue_key(i):
     """What an issue keeps from one scan to the next."""
     place = i["line_before"] if "where" in i else (i["segment"], i["line"])
@@ -395,13 +399,11 @@ def cmd_scan(args):
     path = OUT_DIR / f"{note.stem}.spacing-map.json"
     old = load_map(path)[1] if path.exists() else {"issues": [], "history": []}
     known = {issue_key(i): i for i in old["issues"]}
-    next_id = 1 + max((int(i["id"][1:]) for i in old["issues"]), default=0)
     issues = []
     for issue in found:
         previous = known.get(issue_key(issue), {"status": "fixed"})
         if previous["status"] == "fixed":  # new, or the same error again
-            issue = {"id": f"S{next_id:03d}", **issue, "decision": "pending", "comment": None}
-            next_id += 1
+            issue = {"id": new_id(old["issues"] + issues), **issue, "decision": "pending", "comment": None}
         else:
             del known[issue_key(issue)]
             issue = {**previous, **issue}
@@ -469,7 +471,7 @@ def cmd_add(args):
     if line.count(args.original) != 1:
         sys.exit(f"{args.original!r} occurs {line.count(args.original)} times in {line!r}")
     issue = {
-        "id": f"S{1 + max((int(i['id'][1:]) for i in m['issues']), default=0):03d}",
+        "id": new_id(m["issues"]),
         "segment": args.segment,
         "segment_id": segment["id"],
         "line": args.line,
@@ -556,8 +558,8 @@ def note_lines(lines, issue) -> tuple[range | list, bool]:
     trilingual layout: then it can be any line.
     """
     if "where" in issue:
-        body = lines.index("---", 1) if lines[0] == "---" else 0
-        return [n for n, line in enumerate(lines) if n < body or line.startswith("#")], False
+        end = frontmatter.closing_line(lines)
+        return [n for n, line in enumerate(lines) if n < end or line.startswith("#")], False
     block_id = re.compile(rf"\s\^{re.escape(str(issue['segment']))}\s*$")
     end = next((n for n, line in enumerate(lines) if block_id.search(line) and not line.startswith("#")), None)
     if end is None:
@@ -598,7 +600,7 @@ def fix_note(lines, approved) -> tuple[list, list]:
 def cmd_note(args):
     path, m = load_map(args.map)
     target = Path(args.file).resolve() if args.file else VAULT / m["note"]
-    old = target.read_text(encoding="utf-8").split("\n")
+    old = target.read_bytes().decode().split("\n")
     new = list(old)
     done, manual = fix_note(new, [i for i in select(m, decision="approved") if i["status"] != "gone"])
     print("\n".join(difflib.unified_diff(old, new, target.name, target.name, lineterm="", n=0)) or "(no changes)")
@@ -608,7 +610,7 @@ def cmd_note(args):
     if not args.write:
         print("\nNothing written." + (" Add --write after the person agreed." if done else ""))
     elif done:
-        target.write_text("\n".join(new), encoding="utf-8")
+        target.write_bytes("\n".join(new).encode())
         save_map(path, m, "note", file=rel(target), ids=[i["id"] for i in done])
         print(f"written: {target}")
 

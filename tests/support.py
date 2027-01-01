@@ -175,9 +175,9 @@ class FakeLibrary(Client):
 
     # ---- texts
 
-    def find_texts(self, title, language):
+    def find_texts(self, title, language, limit="20"):
         items = [t for t in self.texts.values() if title in t["title"].get(language, "")]
-        return {"items": items, "has_more": False}
+        return {"items": items[: int(limit)], "has_more": len(items) > int(limit)}
 
     def create_text(self, body):
         self._check_fields(body, TEXT_FIELDS)

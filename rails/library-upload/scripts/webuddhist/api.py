@@ -6,6 +6,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from http.client import HTTPException
 from itertools import count
 from pathlib import Path
 from urllib.parse import urlencode
@@ -43,7 +44,7 @@ class Client:
                     detail = error.read().decode(errors="replace")[:600]
                     message = f"HTTP {error.code} from {method} {path} on {self.env.name}: {detail}"
                     raise ApiError(message, error.code) from None
-            except OSError as error:
+            except (OSError, HTTPException) as error:
                 if method != "GET" or attempt == MAX_TRIES:
                     raise ApiError(f"no answer to {method} {path} from {self.env.name}: {error}") from None
                 wait = 3 * attempt

@@ -6,7 +6,7 @@ from unittest import mock
 
 from support import VAULT
 
-from webuddhist import envs, frontmatter, payloads, transliteration
+from webuddhist import envs, frontmatter, payloads, transliteration, vault
 from webuddhist.details import differences
 
 
@@ -84,11 +84,29 @@ class FrontmatterTest(unittest.TestCase):
         frontmatter.write_ids(self.path, text_id="t1")
         self.assertEqual(self.path.read_bytes(), b"---\r\ntitle: Joy\r\ntext_id: t1\r\n---\r\nText\r\n")
 
+    def test_only_the_line_of_the_id_changes(self):
+        self.write("\ufeff---\r\ntitle: Joy\ntoc_id: a1\r\n--- \r\nText\n")
+        frontmatter.write_ids(self.path, toc_id="a1", text_id="t1")
+        self.assertEqual(
+            self.path.read_bytes().decode(),
+            "\ufeff---\r\ntitle: Joy\ntoc_id: a1\r\ntext_id: t1\r\n--- \r\nText\n",
+        )
+        self.assertEqual(frontmatter.read(self.path), {"title": "Joy", "toc_id": "a1", "text_id": "t1"})
+
     def test_what_is_no_frontmatter(self):
         for text in ("Text\n", "---\ntitle: Joy\n", "---\n- a list\n---\n"):
             self.write(text)
             with self.assertRaises(ValueError):
                 frontmatter.read(self.path)
+
+
+class FoldersTest(unittest.TestCase):
+    def test_one_folder_or_several(self):
+        with mock.patch.dict(vault.FOLDERS, {"translation": ["1-SOURCES/Translations", "3-DRAFTS"]}):
+            self.assertEqual(
+                vault.folders("translation"), [VAULT / "1-SOURCES" / "Translations", VAULT / "3-DRAFTS"]
+            )
+            self.assertEqual(vault.folders("text"), [VAULT / "1-SOURCES" / "Text"])
 
 
 class DifferencesTest(unittest.TestCase):
