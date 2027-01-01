@@ -21,6 +21,16 @@ supersedes:
   - rails/yigchung-upload/SKILL.md
   - rails/segment-mapping/SKILL.md
   - Liturgy-rails/4-SYSTEM/Skills/Library-Upload/SKILL.md
+  - Dzongsar-dolma-bumtsok-rails/3-SKILLS/root-text-upload/SKILL.md
+  - KF-project/heart-sutra-rails/4-SYSTEM/Skills/root-text-upload/SKILL.md
+  - KF-project/daimond-sutra-rails/4-SYSTEM/Skills/root-text-upload/SKILL.md
+  - KF-project/summary-of-the-perfection-of-wisdom-rails/4-SYSTEM/Skills/root-text-upload/SKILL.md
+  - 21-taras-rails/4-SYSTEM/Skills/translation-upload/SKILL.md
+  - Dzongsar-dolma-bumtsok-rails/3-SKILLS/commentary-upload/SKILL.md
+  - KF-project/heart-sutra-rails/4-SYSTEM/Skills/commentary-upload/SKILL.md
+  - KF-project/daimond-sutra-rails/4-SYSTEM/Skills/commentary-upload/SKILL.md
+  - KF-project/summary-of-the-perfection-of-wisdom-rails/4-SYSTEM/Skills/commentary-upload/SKILL.md
+  - Dzongsar-dolma-bumtsok-rails/3-SKILLS/yigchung-upload/SKILL.md
 ---
 
 # library-upload
